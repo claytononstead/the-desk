@@ -1,0 +1,93 @@
+import { createServerFn } from "@tanstack/react-start";
+import { buildForm, buildProps, buildSlate, type SlateSport } from "./build";
+import { buildTennis } from "./tennis";
+import { buildCollege } from "./ncaab";
+import { boxLines, recentLog } from "./player-log";
+import { gradeTennisCalls } from "./tennis-grade";
+import { nhlEdges } from "@/lib/desk/nhl-rank";
+
+export const loadSlate = createServerFn({ method: "POST" })
+  .validator((data: unknown) => {
+    const sport = (data as { sport?: string } | null)?.sport;
+    if (sport === "nfl" || sport === "nhl" || sport === "nba") return { sport };
+    return { sport: "nba" as const };
+  })
+  .handler(async ({ data }) => buildSlate(data.sport as SlateSport));
+
+export const loadTennis = createServerFn({ method: "POST" }).handler(async () => buildTennis());
+
+export const loadCollege = createServerFn({ method: "POST" }).handler(async () => buildCollege());
+
+export const loadNhlEdges = createServerFn({ method: "POST" }).handler(async () => nhlEdges());
+
+export const gradeTennis = createServerFn({ method: "POST" })
+  .validator((data: unknown) => {
+    const calls = (data as { calls?: { id?: string; pick?: string }[] } | null)?.calls ?? [];
+    return {
+      calls: calls
+        .map((row) => ({ id: String(row.id ?? ""), pick: String(row.pick ?? "") }))
+        .filter((row) => row.id && row.pick)
+        .slice(0, 12),
+    };
+  })
+  .handler(async ({ data }) => gradeTennisCalls(data.calls));
+
+export const loadLogs = createServerFn({ method: "POST" })
+  .validator((data: unknown) => {
+    const ids = (data as { ids?: unknown[] } | null)?.ids ?? [];
+    return { ids: ids.map(String).filter(Boolean).slice(0, 5) };
+  })
+  .handler(async ({ data }) => {
+    const logs: Record<string, { pts: number; reb: number; ast: number; opp: string }[]> = {};
+    for (const id of data.ids) logs[id] = await recentLog(id);
+    return logs;
+  });
+
+export const loadBoxes = createServerFn({ method: "POST" })
+  .validator((data: unknown) => {
+    const ids = (data as { ids?: unknown[] } | null)?.ids ?? [];
+    return { ids: ids.map(String).filter(Boolean).slice(0, 6) };
+  })
+  .handler(async ({ data }) => {
+    const boxes: Record<string, { name: string; pts: number; reb: number; ast: number }[]> = {};
+    for (const id of data.ids) boxes[id] = await boxLines(id);
+    return boxes;
+  });
+
+function readGame(data: unknown) {
+  const row = data as {
+    sport?: string;
+    eventId?: string;
+    homeId?: string;
+    awayId?: string;
+    homeAbbr?: string;
+    awayAbbr?: string;
+  };
+  if (row.sport !== "nba" && row.sport !== "nfl" && row.sport !== "nhl") throw new Error("Missing sport");
+  if (!row.eventId) throw new Error("Missing game");
+  return {
+    sport: row.sport as SlateSport,
+    eventId: String(row.eventId),
+    homeId: String(row.homeId ?? ""),
+    awayId: String(row.awayId ?? ""),
+    homeAbbr: String(row.homeAbbr ?? ""),
+    awayAbbr: String(row.awayAbbr ?? ""),
+  };
+}
+
+export const loadForm = createServerFn({ method: "POST" })
+  .validator(readGame)
+  .handler(async ({ data }) => buildForm(data));
+
+export const loadProps = createServerFn({ method: "POST" })
+  .validator(readGame)
+  .handler(async ({ data }) => buildProps(data));
+
+export const loadCard = createServerFn({ method: "POST" })
+  .validator(readGame)
+  .handler(async ({ data }) => {
+    const form = await buildForm(data);
+    const pack = await buildProps(data);
+    return { form, pack };
+  });
+

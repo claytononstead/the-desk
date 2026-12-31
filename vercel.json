@@ -1,0 +1,8 @@
+{
+  "installCommand": "npm install --omit=dev --no-audit --no-fund",
+  "crons": [
+    { "path": "/api/jobs/settle", "schedule": "0 15 * * *" },
+    { "path": "/api/jobs/scan", "schedule": "10 15 * * *" },
+    { "path": "/api/jobs/health", "schedule": "20 15 * * *" }
+  ]
+}
