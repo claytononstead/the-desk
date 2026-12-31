@@ -1,0 +1,27 @@
+name: Desk settlement
+
+on:
+  schedule:
+    # Independent of the scanner and the dashboard. Open tickets never block this.
+    - cron: "22 */2 * * *"
+  workflow_dispatch:
+
+jobs:
+  settle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - run: npx tsx scripts/run-job.ts settle
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JOB_STALE_MS: ${{ vars.JOB_STALE_MS || '18000000' }}
+          JOB_INTERVAL_MS: ${{ vars.JOB_INTERVAL_MS || '7200000' }}

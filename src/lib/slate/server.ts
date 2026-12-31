@@ -5,6 +5,7 @@ import { buildCollege } from "./ncaab";
 import { boxLines, recentLog } from "./player-log";
 import { gradeTennisCalls } from "./tennis-grade";
 import { nhlEdges } from "@/lib/desk/nhl-rank";
+import { saveFeedSnapshot } from "@/lib/worker/feed-store";
 
 export const loadSlate = createServerFn({ method: "POST" })
   .validator((data: unknown) => {
@@ -12,13 +13,29 @@ export const loadSlate = createServerFn({ method: "POST" })
     if (sport === "nfl" || sport === "nhl" || sport === "nba") return { sport };
     return { sport: "nba" as const };
   })
-  .handler(async ({ data }) => buildSlate(data.sport as SlateSport));
+  .handler(async ({ data }) => {
+    const slate = await buildSlate(data.sport as SlateSport);
+    await saveFeedSnapshot(`slate-${data.sport}`, slate);
+    return slate;
+  });
 
-export const loadTennis = createServerFn({ method: "POST" }).handler(async () => buildTennis());
+export const loadTennis = createServerFn({ method: "POST" }).handler(async () => {
+  const slate = await buildTennis();
+  await saveFeedSnapshot("tennis", slate);
+  return slate;
+});
 
-export const loadCollege = createServerFn({ method: "POST" }).handler(async () => buildCollege());
+export const loadCollege = createServerFn({ method: "POST" }).handler(async () => {
+  const slate = await buildCollege();
+  await saveFeedSnapshot("college", slate);
+  return slate;
+});
 
-export const loadNhlEdges = createServerFn({ method: "POST" }).handler(async () => nhlEdges());
+export const loadNhlEdges = createServerFn({ method: "POST" }).handler(async () => {
+  const edges = await nhlEdges();
+  await saveFeedSnapshot("nhl-edges", edges);
+  return edges;
+});
 
 export const gradeTennis = createServerFn({ method: "POST" })
   .validator((data: unknown) => {
@@ -40,6 +57,7 @@ export const loadLogs = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const logs: Record<string, { pts: number; reb: number; ast: number; opp: string }[]> = {};
     for (const id of data.ids) logs[id] = await recentLog(id);
+    await saveFeedSnapshot("player-logs", logs);
     return logs;
   });
 
@@ -81,13 +99,18 @@ export const loadForm = createServerFn({ method: "POST" })
 
 export const loadProps = createServerFn({ method: "POST" })
   .validator(readGame)
-  .handler(async ({ data }) => buildProps(data));
+  .handler(async ({ data }) => {
+    const pack = await buildProps(data);
+    await saveFeedSnapshot(`props-${data.eventId}`, pack);
+    return pack;
+  });
 
 export const loadCard = createServerFn({ method: "POST" })
   .validator(readGame)
   .handler(async ({ data }) => {
     const form = await buildForm(data);
     const pack = await buildProps(data);
+    await saveFeedSnapshot(`card-${data.eventId}`, { form, pack });
     return { form, pack };
   });
 

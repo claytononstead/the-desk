@@ -1,0 +1,204 @@
+import pg from "pg";
+import type { PaperBet } from "@/lib/desk/paper";
+import type { BookFile, JobName } from "@/lib/worker/store";
+
+type TicketRow = {
+  id: string;
+  strategy: PaperBet["strategy"];
+  game_id: string;
+  key: string;
+  title: string;
+  sport: string;
+  model: number | string;
+  american: number | string;
+  stake: number | string;
+  market: PaperBet["market"];
+  line: number | string | null;
+  side: PaperBet["side"];
+  result: PaperBet["result"];
+  profit: number | string | null;
+};
+
+const globalRef = globalThis as typeof globalThis & { __deskPool__?: pg.Pool };
+
+function pool(): pg.Pool {
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url) throw new Error("DATABASE_URL is required for the Postgres paper book.");
+  globalRef.__deskPool__ ??= new pg.Pool({ connectionString: url, max: 4 });
+  return globalRef.__deskPool__;
+}
+
+function num(value: number | string | null | undefined): number | null {
+  if (value == null || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function ticketFromRow(row: TicketRow): PaperBet {
+  return {
+    id: row.id,
+    strategy: row.strategy,
+    gameId: row.game_id,
+    key: row.key,
+    title: row.title,
+    sport: row.sport,
+    model: num(row.model) ?? 0,
+    american: num(row.american) ?? 0,
+    stake: num(row.stake) ?? 0,
+    market: row.market,
+    line: num(row.line),
+    side: row.side,
+    result: row.result,
+    profit: num(row.profit),
+  };
+}
+
+export async function pgReadBook(): Promise<BookFile> {
+  const db = pool();
+  const tickets = await db.query<TicketRow>(
+    `select id, strategy, game_id, key, title, sport, model, american, stake, market, line, side, result, profit
+     from paper_tickets order by created_at asc, id asc`,
+  );
+  const checked = await db.query<{ game_id: string }>("select game_id from paper_checked order by checked_at asc");
+  const jobs = await db.query<{ name: JobName; beat_at: Date | string; note: string }>(
+    "select name, beat_at, note from job_beats",
+  );
+  const book: BookFile = { tickets: tickets.rows.map(ticketFromRow), checked: checked.rows.map((row) => row.game_id), jobs: {} };
+  for (const row of jobs.rows) {
+    const at = row.beat_at instanceof Date ? row.beat_at.toISOString() : new Date(row.beat_at).toISOString();
+    book.jobs[row.name] = { at, note: row.note };
+  }
+  return book;
+}
+
+export async function pgAddTicket(ticket: PaperBet): Promise<"added" | "duplicate"> {
+  const db = pool();
+  try {
+    const inserted = await db.query(
+      `insert into paper_tickets (
+         id, strategy, game_id, key, title, sport, model, american, stake, market, line, side, result, profit
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+       on conflict do nothing
+       returning id`,
+      [
+        ticket.id,
+        ticket.strategy,
+        ticket.gameId,
+        ticket.key,
+        ticket.title,
+        ticket.sport,
+        ticket.model,
+        ticket.american,
+        ticket.stake,
+        ticket.market,
+        ticket.line,
+        ticket.side,
+        ticket.result,
+        ticket.profit,
+      ],
+    );
+    return inserted.rowCount ? "added" : "duplicate";
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (code === "23505") return "duplicate";
+    throw err;
+  }
+}
+
+export async function pgSettleTicket(
+  id: string,
+  result: "hit" | "miss" | "push",
+  profit: number,
+): Promise<"settled" | "already"> {
+  const db = pool();
+  const updated = await db.query(
+    `update paper_tickets
+     set result = $2, profit = $3, settled_at = now()
+     where id = $1 and result is null
+     returning id`,
+    [id, result, profit],
+  );
+  return updated.rowCount ? "settled" : "already";
+}
+
+export async function pgRememberChecked(gameId: string): Promise<void> {
+  await pool().query("insert into paper_checked (game_id) values ($1) on conflict (game_id) do nothing", [gameId]);
+}
+
+export async function pgMarkJob(name: JobName, note: string): Promise<void> {
+  await pool().query(
+    `insert into job_beats (name, beat_at, note) values ($1, now(), $2)
+     on conflict (name) do update set beat_at = excluded.beat_at, note = excluded.note`,
+    [name, note],
+  );
+}
+
+export async function pgImportBook(book: BookFile): Promise<{ tickets: number; checked: number; jobs: number }> {
+  const db = pool();
+  const client = await db.connect();
+  try {
+    await client.query("begin");
+    let tickets = 0;
+    for (const ticket of book.tickets) {
+      const result = await client.query(
+        `insert into paper_tickets (
+           id, strategy, game_id, key, title, sport, model, american, stake, market, line, side, result, profit, settled_at
+         ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+         on conflict (id) do update set
+           result = coalesce(paper_tickets.result, excluded.result),
+           profit = coalesce(paper_tickets.profit, excluded.profit),
+           settled_at = coalesce(paper_tickets.settled_at, excluded.settled_at)`,
+        [
+          ticket.id,
+          ticket.strategy,
+          ticket.gameId,
+          ticket.key,
+          ticket.title,
+          ticket.sport,
+          ticket.model,
+          ticket.american,
+          ticket.stake,
+          ticket.market,
+          ticket.line,
+          ticket.side,
+          ticket.result,
+          ticket.profit,
+          ticket.result ? new Date().toISOString() : null,
+        ],
+      );
+      tickets += result.rowCount ?? 0;
+    }
+    let checked = 0;
+    for (const gameId of book.checked) {
+      const result = await client.query(
+        "insert into paper_checked (game_id) values ($1) on conflict (game_id) do nothing",
+        [gameId],
+      );
+      checked += result.rowCount ?? 0;
+    }
+    let jobs = 0;
+    for (const [name, beat] of Object.entries(book.jobs)) {
+      if (!beat) continue;
+      await client.query(
+        `insert into job_beats (name, beat_at, note) values ($1, $2, $3)
+         on conflict (name) do update set beat_at = excluded.beat_at, note = excluded.note`,
+        [name, beat.at, beat.note],
+      );
+      jobs += 1;
+    }
+    await client.query("commit");
+    return { tickets, checked, jobs };
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function pgClose(): Promise<void> {
+  const existing = globalRef.__deskPool__;
+  if (!existing) return;
+  globalRef.__deskPool__ = undefined;
+  await existing.end();
+}

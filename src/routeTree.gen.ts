@@ -10,13 +10,20 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BackupRouteImport } from './routes/backup'
 import { Route as ApiJobsHealthRouteImport } from './routes/api/jobs/health'
 import { Route as ApiJobsScanRouteImport } from './routes/api/jobs/scan'
 import { Route as ApiJobsSettleRouteImport } from './routes/api/jobs/settle'
+import { Route as ApiJobsUptimeRouteImport } from './routes/api/jobs/uptime'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BackupRoute = BackupRouteImport.update({
+  id: '/backup',
+  path: '/backup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiJobsHealthRoute = ApiJobsHealthRouteImport.update({
@@ -34,44 +41,71 @@ const ApiJobsSettleRoute = ApiJobsSettleRouteImport.update({
   path: '/api/jobs/settle',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiJobsUptimeRoute = ApiJobsUptimeRouteImport.update({
+  id: '/api/jobs/uptime',
+  path: '/api/jobs/uptime',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/backup': typeof BackupRoute
   '/api/jobs/health': typeof ApiJobsHealthRoute
   '/api/jobs/scan': typeof ApiJobsScanRoute
   '/api/jobs/settle': typeof ApiJobsSettleRoute
+  '/api/jobs/uptime': typeof ApiJobsUptimeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/backup': typeof BackupRoute
   '/api/jobs/health': typeof ApiJobsHealthRoute
   '/api/jobs/scan': typeof ApiJobsScanRoute
   '/api/jobs/settle': typeof ApiJobsSettleRoute
+  '/api/jobs/uptime': typeof ApiJobsUptimeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/backup': typeof BackupRoute
   '/api/jobs/health': typeof ApiJobsHealthRoute
   '/api/jobs/scan': typeof ApiJobsScanRoute
   '/api/jobs/settle': typeof ApiJobsSettleRoute
+  '/api/jobs/uptime': typeof ApiJobsUptimeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/jobs/health' | '/api/jobs/scan' | '/api/jobs/settle'
-  fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/jobs/health' | '/api/jobs/scan' | '/api/jobs/settle'
-  id:
-    | '__root__'
+  fullPaths:
     | '/'
+    | '/backup'
     | '/api/jobs/health'
     | '/api/jobs/scan'
     | '/api/jobs/settle'
+    | '/api/jobs/uptime'
+  fileRoutesByTo: FileRoutesByTo
+  to:
+    | '/'
+    | '/backup'
+    | '/api/jobs/health'
+    | '/api/jobs/scan'
+    | '/api/jobs/settle'
+    | '/api/jobs/uptime'
+  id:
+    | '__root__'
+    | '/'
+    | '/backup'
+    | '/api/jobs/health'
+    | '/api/jobs/scan'
+    | '/api/jobs/settle'
+    | '/api/jobs/uptime'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BackupRoute: typeof BackupRoute
   ApiJobsHealthRoute: typeof ApiJobsHealthRoute
   ApiJobsScanRoute: typeof ApiJobsScanRoute
   ApiJobsSettleRoute: typeof ApiJobsSettleRoute
+  ApiJobsUptimeRoute: typeof ApiJobsUptimeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -81,6 +115,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/backup': {
+      id: '/backup'
+      path: '/backup'
+      fullPath: '/backup'
+      preLoaderRoute: typeof BackupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/jobs/health': {
@@ -104,14 +145,23 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiJobsSettleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/jobs/uptime': {
+      id: '/api/jobs/uptime'
+      path: '/api/jobs/uptime'
+      fullPath: '/api/jobs/uptime'
+      preLoaderRoute: typeof ApiJobsUptimeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BackupRoute: BackupRoute,
   ApiJobsHealthRoute: ApiJobsHealthRoute,
   ApiJobsScanRoute: ApiJobsScanRoute,
   ApiJobsSettleRoute: ApiJobsSettleRoute,
+  ApiJobsUptimeRoute: ApiJobsUptimeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
