@@ -1,6 +1,13 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { bookBankroll, type PaperBet } from "@/lib/desk/paper";
+import {
+  pgAddTicket,
+  pgMarkJob,
+  pgReadBook,
+  pgRememberChecked,
+  pgSettleTicket,
+} from "@/lib/worker/store-pg";
 
 export type JobName = "scan" | "settle" | "health";
 
@@ -11,6 +18,10 @@ export type BookFile = {
   checked: string[];
   jobs: Partial<Record<JobName, JobBeat>>;
 };
+
+export function usesPostgres(): boolean {
+  return Boolean(process.env.DATABASE_URL?.trim());
+}
 
 function bookPath(): string {
   return process.env.DESK_BOOK || "/workspace/data/desk-book.json";
@@ -86,6 +97,7 @@ export function bankrollOf(tickets: PaperBet[]): number {
 }
 
 export function readBook(): Promise<BookFile> {
+  if (usesPostgres()) return pgReadBook();
   return locked(async () => {
     const file = readFileBook();
     const byId = new Map<string, PaperBet>();
@@ -97,6 +109,7 @@ export function readBook(): Promise<BookFile> {
 }
 
 export function addTicket(ticket: PaperBet): Promise<"added" | "duplicate"> {
+  if (usesPostgres()) return pgAddTicket(ticket);
   return locked(async () => {
     const book = readFileBook();
     const tickets = [...readLegacy(), ...book.tickets];
@@ -107,6 +120,7 @@ export function addTicket(ticket: PaperBet): Promise<"added" | "duplicate"> {
 }
 
 export function settleTicket(id: string, result: "hit" | "miss" | "push", profit: number): Promise<"settled" | "already"> {
+  if (usesPostgres()) return pgSettleTicket(id, result, profit);
   return locked(async () => {
     const book = readFileBook();
     const ticket = book.tickets.find((row) => row.id === id) ?? readLegacy().find((row) => row.id === id);
@@ -119,6 +133,7 @@ export function settleTicket(id: string, result: "hit" | "miss" | "push", profit
 }
 
 export function rememberChecked(gameId: string): Promise<void> {
+  if (usesPostgres()) return pgRememberChecked(gameId);
   return locked(async () => {
     const book = readFileBook();
     if (book.checked.includes(gameId)) return;
@@ -128,6 +143,7 @@ export function rememberChecked(gameId: string): Promise<void> {
 }
 
 export function markJob(name: JobName, note: string): Promise<void> {
+  if (usesPostgres()) return pgMarkJob(name, note);
   return locked(async () => {
     const book = readFileBook();
     book.jobs[name] = { at: new Date().toISOString(), note };

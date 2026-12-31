@@ -5,6 +5,8 @@ import { PolyDesk } from "@/components/poly-desk";
 import { PropBoard } from "@/components/prop-board";
 import { SportDesk, type DeskSport } from "@/components/sport-desk";
 import { TennisBoard } from "@/components/tennis-board";
+import { DeskPersist } from "@/components/desk-persist";
+import { WorkerUptime } from "@/components/worker-uptime";
 import { loadPulse, type Pulse } from "@/lib/worker/server";
 
 const SPORTS: { id: DeskSport; label: string }[] = [
@@ -64,6 +66,7 @@ export function BettingDesk() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 pb-16">
+      <DeskPersist />
       <header className="sticky top-0 z-20 -mx-4 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
         <div className="flex items-center justify-between gap-3">
           <p className="font-mono text-xs uppercase tracking-widest text-muted">Sports desk</p>
@@ -97,6 +100,7 @@ export function BettingDesk() {
         </nav>
       </header>
       <PulseLine />
+      <WorkerUptime />
       {tab === "picks" ? (
         <>
           <p className="mt-4 text-sm text-muted">One probability per card. One bet per game. A missing price is not a bet.</p>

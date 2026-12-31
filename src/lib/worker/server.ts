@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { jobStaleMs } from "@/lib/worker/health";
 import { bankrollOf, readBook } from "@/lib/worker/store";
 
 export type Pulse = {
@@ -25,7 +26,7 @@ export const loadPulse = createServerFn({ method: "POST" }).handler(async (): Pr
   const age = beatAt ? Date.now() - new Date(beatAt).getTime() : Number.POSITIVE_INFINITY;
   const titles = open.map((ticket) => ticket.title).slice(0, 2);
   return {
-    alive: age < 3 * 60 * 1000,
+    alive: age < jobStaleMs(),
     startedAt: beatAt,
     beatAt,
     beats: book.tickets.length,

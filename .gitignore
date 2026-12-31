@@ -1,0 +1,15 @@
+node_modules
+.DS_Store
+*.log
+.env
+.env.*
+.grok/preview.pid
+.grok/preview.log
+dist
+.output
+.vercel
+.tanstack
+/tmp
+data/desk-export.json
+data/desk-export-after-import.json
+data/desk-import-verify.json
