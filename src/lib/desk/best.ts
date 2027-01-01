@@ -88,7 +88,11 @@ function rankRows(rows: RankInput[], sport: string | null): RankedBet[] {
   const seen = new Set<string>();
   return rows
     .filter((row) => (sport == null || row.sport === sport) && row.price !== "no price")
-    .map((row) => ({ ...row, score: row.profitPer100, take: row.take !== false }))
+    .map((row) => ({
+  ...row,
+  score: row.profitPer100 * row.reliability,
+  take: row.take !== false,
+}))
     .sort((a, b) => Number(b.take) - Number(a.take) || b.profitPer100 - a.profitPer100)
     .filter((row) => {
       const game = `${row.sport}:${gameOf(row.title)}`;
