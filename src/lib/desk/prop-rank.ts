@@ -274,8 +274,11 @@ let foulCount = 0;
   const foulP = input.stat === "PTS" ? 0.12 : 0.08;
   const noise = input.stat === "PTS" ? 0.22 : 0.28;
   for (let i = 0; i < n; i++) {
-    const blow = rand() < input.blowout;
-    const foul = rand() < foulP;
+const blow = rand() < input.blowout;
+const foul = !blow && rand() < foulP;
+
+if (blow) blowCount++;
+if (foul) foulCount++;
     let minutes = input.expected + (rand() - 0.45) * (input.high - input.low) * 0.35;
     if (blow) minutes = input.low + rand() * Math.max(1, input.expected - input.low) * 0.4;
     else if (foul) minutes = Math.max(input.low * 0.7, input.expected - input.foulCut * (0.4 + rand()));
