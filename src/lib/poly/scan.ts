@@ -358,6 +358,7 @@ function scorePro(
   const awayHurt = hurtMap.get(event.awayAbbr) ?? [];
   const homeHurt = hurtMap.get(event.homeAbbr) ?? [];
   const reportOpen = [...awayHurt, ...homeHurt].some((row) => OPEN.test(row.status));
+  if (reportOpen) notes.push(`${event.title}: blocked by unresolved injury status.`);
   const hours = hoursUntil(event.start);
   const away = sport === "nba" ? nbaSide(event.awayAbbr, awayHurt) : nflSide(event.awayAbbr, awayHurt);
   const home = sport === "nba" ? nbaSide(event.homeAbbr, homeHurt) : nflSide(event.homeAbbr, homeHurt);
