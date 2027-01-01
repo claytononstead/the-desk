@@ -70,6 +70,7 @@ export function DeskReview({ sport }: { sport: DeskSport }) {
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [alerts, setAlerts] = useState<PriceAlert[]>([]);
   const [note, setNote] = useState("");
+  const [boardNote, setBoardNote] = useState("");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
