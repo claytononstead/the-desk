@@ -9,7 +9,7 @@ type Active = { player: PlayerInput; out: boolean };
 
 function isOut(p: PlayerInput, rand: Rng): boolean {
   if (p.availability === "out") return true;
-  if (p.availability === "q") return rand() < 0.5;
+  if (p.availability === "q") return rand() < 0.3;
   return false;
 }
 
