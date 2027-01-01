@@ -7,6 +7,10 @@ import {
   pgReadBook,
   pgRememberChecked,
   pgSettleTicket,
+  pgSavePrediction,
+  pgReadOpenPredictions,
+  pgSettlePrediction,
+  type PredictionRecord,
 } from "@/lib/worker/store-pg";
 
 export type JobName = "scan" | "settle" | "health";
