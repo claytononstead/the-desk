@@ -214,7 +214,7 @@ export type PredictionRecord = {
 
 export async function pgSavePrediction(
   row: PredictionRecord,
-): Promise<"added" | "updated" | "settled"> {
+): Promise<"saved" | "settled"> {
   const db = pool();
 
   const result = await db.query(
@@ -246,9 +246,7 @@ export async function pgSavePrediction(
     ],
   );
 
-  if (result.rowCount) {
-    return result.rows[0].id === row.id ? "added" : "updated";
-  }
+    if (result.rowCount) return "saved";
 
   return "settled";
 }
