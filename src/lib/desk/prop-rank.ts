@@ -283,6 +283,7 @@ if (foul) foulCount++;
     if (blow) minutes = input.low + rand() * Math.max(1, input.expected - input.low) * 0.4;
     else if (foul) minutes = Math.max(input.low * 0.7, input.expected - input.foulCut * (0.4 + rand()));
     minutes = Math.max(0, Math.min(44, minutes));
+    minuteSamples.push(minutes);
     const rate = Math.max(0.05, normal(rand, 1, noise));
     samples.push(Math.max(0, input.perMinute * minutes * input.factor * (1 + input.bump) * rate));
   }
