@@ -264,7 +264,15 @@ function drawProp(input: {
   blowout: number;
   foulCut: number;
   stat: "PTS" | "REB" | "AST";
-}): { mean: number; over: number; bins: number[]; binMax: number } {
+}): {
+  mean: number;
+  over: number;
+  bins: number[];
+  binMax: number;
+  avgMinutes: number;
+  blowRate: number;
+  foulRate: number;
+} {
   const rand = mulberry32(input.seed);
   const n = 600;
  const samples: number[] = [];
