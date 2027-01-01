@@ -10,7 +10,13 @@ const WATCH = "desk-prop-watch-v1";
 const CALLS = "desk-prop-calls-v1";
 
 type Watch = { id: string; price: string; title: string; dead: boolean };
-type LogRow = { pts: number; reb: number; ast: number; opp: string };
+type LogRow = {
+  pts: number;
+  reb: number;
+  ast: number;
+  minutes: number;
+  opp: string;
+};
 
 function side(abbr: string, injuries: { name: string; status: string }[]): SideInput | null {
   const nba = NBA_TEAMS.find((row) => row.id === abbr);
