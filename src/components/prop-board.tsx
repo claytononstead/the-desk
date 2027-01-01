@@ -275,15 +275,22 @@ function readCalls(): PropCall[] {
 
 function LogChart({ values, line }: { values: number[] | null; line: number }) {
   if (!values) return <p className="mt-3 text-xs text-muted">Last 15 are still loading.</p>;
-  if (!values.length) return <p className="mt-3 text-xs text-muted">No game log for this player. Nothing is filled in.</p>;
+  if (!values.length) return <p className="mt-3 text-xs text-muted">No game log for this player.</p>;
+
   const max = Math.max(line, ...values, 1);
   const clears = values.filter((value) => value > line).length;
+
   return (
     <div className="mt-3">
       <p className="text-xs text-muted">Last {values.length}. Green cleared {line}. Red did not.</p>
       <div className="mt-1 flex h-14 items-end gap-0.5">
         {values.map((value, index) => (
-          <div key={index} className={`flex-1 rounded-sm ${value > line ? "bg-enzo" : "bg-rocco"}`} style={{ height: `${Math.max(8, (value / max) * 100)}%` }} />
+          <div
+            key={index}
+            className={`flex-1 rounded-sm ${value > line ? "bg-enzo" : "bg-rocco"}`}
+            style={{ height: `${Math.max(8, (value / max) * 100)}%` }}
+            title={`Game ${index + 1}: ${value}`}
+          />
         ))}
       </div>
       <p className="mt-1 text-xs text-muted">
