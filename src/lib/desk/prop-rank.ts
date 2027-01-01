@@ -78,7 +78,12 @@ export function buildPropPicks(game: SlateGame, sim: SimResult, pack: PropPack):
   return scanProps(game, sim, pack).picks;
 }
 
-export function scanProps(game: SlateGame, sim: SimResult, pack: PropPack): { picks: PropPick[]; calls: PropCall[] } {
+export function scanProps(
+  game: SlateGame,
+  sim: SimResult,
+  pack: PropPack,
+  recentLogs: Record<string, RecentLog[]> = {},
+): { picks: PropPick[]; calls: PropCall[] } {
   if (game.sport !== "nba" || game.state !== "pre") return { picks: [], calls: [] };
   const leagueOrt = NBA_TEAMS.reduce((sum, team) => sum + team.ortg, 0) / NBA_TEAMS.length;
   const leagueDrtg = NBA_TEAMS.reduce((sum, team) => sum + team.drtg, 0) / NBA_TEAMS.length;
