@@ -93,7 +93,7 @@ function rankRows(rows: RankInput[], sport: string | null): RankedBet[] {
   score: row.profitPer100 * row.reliability,
   take: row.take !== false,
 }))
-    .sort((a, b) => Number(b.take) - Number(a.take) || b.score - a.score)
+    .sort((a, b) => Number(b.take) - Number(a.take) || b.profitPer100 - a.profitPer100)
     .filter((row) => {
       const game = `${row.sport}:${gameOf(row.title)}`;
       if (seen.has(game)) return false;
