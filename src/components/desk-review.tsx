@@ -78,6 +78,7 @@ export function DeskReview({ sport }: { sport: DeskSport }) {
     void (async () => {
       try {
         const board = await loadEdgeBoard({ data: { fresh: false } });
+        setBoardNote(board.note || "No board diagnostic message was returned.");
         const nhlPack = await loadNhlEdges().catch(() => ({ rows: [] as RankInput[], note: "NHL did not load." }));
         const nhl = nhlPack.rows;
         let tennisNote = "";
@@ -166,6 +167,7 @@ reliability: logged && verified ? 0.85 : logged || verified ? 0.65 : 0.4,
         <h2 className="font-mono text-xs uppercase tracking-widest text-ink">Best of the day</h2>
         <p className="mt-1 text-sm text-muted">The three best bets across every sport. This list does not change when you switch sports.</p>
         {note ? <p className="mt-2 text-sm text-rocco">{note}</p> : null}
+        {boardNote ? <p className="mt-2 text-xs text-muted">{boardNote}</p> : null}
         {!ready ? (
           <p className="mt-3 text-sm text-ink">Checking every sport.</p>
         ) : day.length === 0 ? (
