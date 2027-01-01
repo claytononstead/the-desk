@@ -52,7 +52,7 @@ export const gradeTennis = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => gradeTennisCalls(data.calls));
 
-export const loadLogs = createServerFn({ method: "POST" })
+
   .validator((data: unknown) => {
     const ids = (data as { ids?: unknown[] } | null)?.ids ?? [];
     return { ids: ids.map(String).filter(Boolean).slice(0, 5) };
