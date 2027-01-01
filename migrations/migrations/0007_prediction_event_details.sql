@@ -1,0 +1,4 @@
+ALTER TABLE prediction_history
+  ADD COLUMN IF NOT EXISTS event_start TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS away_team TEXT,
+  ADD COLUMN IF NOT EXISTS home_team TEXT;
