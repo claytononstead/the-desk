@@ -114,7 +114,14 @@ export function Performance() {
             if (split) scored.push(split);
             if (seen.has(call.id) || got === call.line) continue;
             const hit = call.side === "under" ? got < call.line : got > call.line;
-            already.push({ id: call.id, game: call.eventId, title: call.title, contract: call.contract, hit });
+            already.push({
+  id: call.id,
+  game: call.eventId,
+  title: call.title,
+  contract: call.contract,
+  hit,
+  recommended: call.recommended ?? false,
+});
             seen.add(call.id);
           }
           localStorage.setItem("desk-prop-graded-v1", JSON.stringify(already.slice(-200)));
