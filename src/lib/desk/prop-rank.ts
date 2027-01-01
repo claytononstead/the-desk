@@ -42,7 +42,13 @@ export type PropCall = {
   odds: number | null;
   recommended: boolean;
 };
-
+type RecentLog = {
+  pts: number;
+  reb: number;
+  ast: number;
+  minutes: number;
+  opp: string;
+};
 const STATS: Record<string, "PTS" | "REB" | "AST"> = {
   "Total Points": "PTS",
   "Total Rebounds": "REB",
