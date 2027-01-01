@@ -5,6 +5,7 @@ export type RankedBet = {
   ev: number;
   confidence: number;
   quality: number;
+  reliability: number;
   score: number;
   note: string;
   price: string;
@@ -26,6 +27,7 @@ export type RankInput = {
   ev: number;
   confidence: number;
   quality: number;
+  reliability: number;
   note: string;
   price: string;
   profitPer100: number;
