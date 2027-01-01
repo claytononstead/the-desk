@@ -21,7 +21,11 @@ export const loadLogs = createServerFn({ method: "POST" })
     await saveFeedSnapshot("player-logs", logs);
     return logs;
   });
-
+export const loadSlate = createServerFn({ method: "POST" }).handler(async () => {
+  const slate = await buildSlate();
+  await saveFeedSnapshot("slate", slate);
+  return slate;
+});
 export const loadTennis = createServerFn({ method: "POST" }).handler(async () => {
   const slate = await buildTennis();
   await saveFeedSnapshot("tennis", slate);
