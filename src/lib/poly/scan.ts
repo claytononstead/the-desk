@@ -378,11 +378,6 @@ const reportOpen = newsOk && openPlayers.length > 0;
 if (openPlayers.length) {
   notes.push(`${event.title}: unresolved rostered players: ${openPlayers.map((row) => `${row.name} (${row.status})`).join(", ")}.`);
 }
-);
-
-if (openPlayers.length) {
-  notes.push(`${event.title}: unresolved rostered players: ${openPlayers.map((row) => `${row.name} (${row.status})`).join(", ")}.`);
-}
   const hours = hoursUntil(event.start);
   const away = sport === "nba" ? nbaSide(event.awayAbbr, awayHurt) : nflSide(event.awayAbbr, awayHurt);
   const home = sport === "nba" ? nbaSide(event.homeAbbr, homeHurt) : nflSide(event.homeAbbr, homeHurt);
