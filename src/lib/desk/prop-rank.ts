@@ -118,7 +118,7 @@ export function scanProps(
       });
       const lost = gone.reduce((sum, row) => sum + (stat === "PTS" ? row.ppg : stat === "REB" ? row.rpg : row.apg), 0);
       const bump = Math.min(0.12, lost / (stat === "PTS" ? 120 : 40));
-      const role = seasonRole(prior.ppg);
+     const role = seasonRole(prior.ppg);
 const base = stat === "PTS" ? prior.ppg : stat === "REB" ? prior.rpg : prior.apg;
 const history = (recentLogs[player.id] ?? []).filter((row) => row.minutes > 0);
 
@@ -129,6 +129,18 @@ const recentMinutes = history.length
 const roleMinutes = history.length
   ? role.minutes * 0.7 + recentMinutes * 0.3
   : role.minutes;
+
+const recentTotal = history.reduce(
+  (sum, row) => sum + (stat === "PTS" ? row.pts : stat === "REB" ? row.reb : row.ast),
+  0,
+);
+
+const recentMinutesTotal = history.reduce((sum, row) => sum + row.minutes, 0);
+const recentRate = recentMinutesTotal > 0 ? recentTotal / recentMinutesTotal : base / role.minutes;
+
+const perMinute = history.length
+  ? 0.65 * (base / role.minutes) + 0.35 * recentRate
+  : base / role.minutes;
 
 const recentTotal = history.reduce(
   (sum, row) => sum + (stat === "PTS" ? row.pts : stat === "REB" ? row.reb : row.ast),
