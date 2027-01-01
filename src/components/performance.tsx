@@ -108,7 +108,7 @@ export function Performance() {
         if (pending.length) {
           const boxes = await loadBoxes({ data: { ids: pending } });
           for (const call of calls) {
-            if (!finals.has(call.eventId)) continue;
+            
 const box = boxes[call.eventId];
 if (!box) {
   console.warn("Missing box score:", call.eventId, call.player);
