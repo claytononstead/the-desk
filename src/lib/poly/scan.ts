@@ -357,7 +357,7 @@ function scorePro(
   const newsOk = hurtMap.size > 0;
   const awayHurt = hurtMap.get(event.awayAbbr) ?? [];
   const homeHurt = hurtMap.get(event.homeAbbr) ?? [];
-const reportOpen = false;
+const reportOpen = newsOk && openPlayers.length > 0;
 const awayTeam = sport === "nba"
   ? NBA_TEAMS.find((row) => row.id === event.awayAbbr)
   : null;
