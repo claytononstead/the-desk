@@ -7,16 +7,19 @@ import { gradeTennisCalls } from "./tennis-grade";
 import { nhlEdges } from "@/lib/desk/nhl-rank";
 import { saveFeedSnapshot } from "@/lib/worker/feed-store";
 
-export const loadSlate = createServerFn({ method: "POST" })
+export const loadLogs = createServerFn({ method: "POST" })
   .validator((data: unknown) => {
-    const sport = (data as { sport?: string } | null)?.sport;
-    if (sport === "nfl" || sport === "nhl" || sport === "nba") return { sport };
-    return { sport: "nba" as const };
+    const ids = (data as { ids?: unknown[] } | null)?.ids ?? [];
+    return { ids: [...new Set(ids.map(String).filter(Boolean))].slice(0, 15) };
   })
   .handler(async ({ data }) => {
-    const slate = await buildSlate(data.sport as SlateSport);
-    await saveFeedSnapshot(`slate-${data.sport}`, slate);
-    return slate;
+    const logs: Record<string, { pts: number; reb: number; ast: number; minutes: number; opp: string }[]> = {};
+    const results = await Promise.all(
+      data.ids.map(async (id) => [id, await recentLog(id)] as const),
+    );
+    for (const [id, rows] of results) logs[id] = rows;
+    await saveFeedSnapshot("player-logs", logs);
+    return logs;
   });
 
 export const loadTennis = createServerFn({ method: "POST" }).handler(async () => {
