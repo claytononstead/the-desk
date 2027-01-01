@@ -94,7 +94,7 @@ const ids = [...new Set(
     .filter((item) => item !== null)
     .flatMap((item) => item.card.pack.markets.flatMap((market) => market.players.map((player) => player.id)))
     .filter(Boolean),
-)].slice(0, 15);
+)].slice(0, 100);
 
 const recentLogs = ids.length
   ? await loadLogs({ data: { ids } }).catch(() => ({}))
