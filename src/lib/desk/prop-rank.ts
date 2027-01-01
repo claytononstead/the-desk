@@ -146,7 +146,7 @@ const perMinute = history.length
 const blowout = blowoutChance(teamWin);
 const foulCut = prior.ppg >= 22 ? 6 : 4;
 const extra = Math.min(4, gone.length * 2);
-const expected = roleMinutes * (1 - blowout * (role.role === "starter" ? 0.18 : 0.05)) + extra;
+const expected = Math.min(42, roleMinutes + extra);
 const low = Math.max(8, expected - foulCut - blowout * 8);
 const high = Math.min(42, role.role === "starter" && blowout < 0.2 ? roleMinutes + 3 + extra : expected + 2);
 const pace = (team.pace + opp.pace) / 2 / leaguePace;
