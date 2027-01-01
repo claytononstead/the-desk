@@ -130,19 +130,27 @@ const roleMinutes = history.length
   ? role.minutes * 0.3 + recentMinutes * 0.7
   : role.minutes;
 
-const recentTotal = history.reduce(
-  (sum, row) => sum + (stat === "PTS" ? row.pts : stat === "REB" ? row.reb : row.ast),
-  0,
+const weighted = history.reduce(
+  (sum, row, index) => {
+    const weight = Math.pow(0.90, index);
+    const value = stat === "PTS" ? row.pts : stat === "REB" ? row.reb : row.ast;
+
+    return {
+      total: sum.total + value * weight,
+      minutes: sum.minutes + row.minutes * weight,
+      weight: sum.weight + weight,
+    };
+  },
+  { total: 0, minutes: 0, weight: 0 },
 );
 
-const recentMinutesTotal = history.reduce((sum, row) => sum + row.minutes, 0);
-const recentRate = recentMinutesTotal > 0 ? recentTotal / recentMinutesTotal : base / role.minutes;
+const recentRate =
+  weighted.minutes > 0 ? weighted.total / weighted.minutes : base / role.minutes;
 
 const seasonRate = base / role.minutes;
 const perMinute = history.length
   ? 0.50 * seasonRate + 0.50 * recentRate
   : seasonRate;
-
 
 const blowout = blowoutChance(teamWin);
 const foulCut = prior.ppg >= 22 ? 6 : 4;
