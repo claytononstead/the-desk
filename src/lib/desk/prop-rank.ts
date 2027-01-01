@@ -139,7 +139,7 @@ const recentMinutesTotal = history.reduce((sum, row) => sum + row.minutes, 0);
 const recentRate = recentMinutesTotal > 0 ? recentTotal / recentMinutesTotal : base / role.minutes;
 
 const perMinute = history.length
-  ? 0.65 * (base / role.minutes) + 0.35 * recentRate
+  ? 0.35 * (base / role.minutes) + 0.65 * recentRate
   : base / role.minutes;
 
 
