@@ -221,7 +221,7 @@ if (!stop) setLogs(recentLogs);
               <Cell label="Mean of draws" value={pick.projection.toFixed(1)} />
             </div>
              <div className="mt-2 grid grid-cols-2 gap-2">
-  <Cell label="Avg simulated minutes" value={pick.avgMinutes.toFixed(1)} />
+               <Cell label="Avg simulated minutes" value={typeof pick.avgMinutes === "number" ? pick.avgMinutes.toFixed(1) : "Missing"} />
   <Cell label="Blowout draws" value={`${Math.round(pick.blowRate * 100)}%`} />
   <Cell label="Foul trouble draws" value={`${Math.round(pick.foulRate * 100)}%`} />
 </div>
