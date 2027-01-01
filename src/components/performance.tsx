@@ -104,10 +104,16 @@ export function Performance() {
           const boxes = await loadBoxes({ data: { ids: pending } });
           for (const call of calls) {
             if (!finals.has(call.eventId)) continue;
-            const box = boxes[call.eventId];
-            if (!box) continue;
+const box = boxes[call.eventId];
+if (!box) {
+  console.warn("Missing box score:", call.eventId, call.player);
+  continue;
+}
             const player = box.find((row) => row.name.toLowerCase() === call.player.toLowerCase());
-            if (!player) continue;
+            if (!player) {
+  console.warn("Player not found in box score:", call.player, box.map((row) => row.name));
+  continue;
+}
             const got = call.stat === "rebounds" ? player.reb : call.stat === "assists" ? player.ast : call.stat === "points" ? player.pts : null;
             if (got == null) continue;
             const split = splitScore(call, got);
