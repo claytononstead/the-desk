@@ -195,7 +195,108 @@ export async function pgImportBook(book: BookFile): Promise<{ tickets: number; c
     client.release();
   }
 }
+export type PredictionRecord = {
+  id: string;
+  eventId: string;
+  sport: string;
+  game: string;
+  market: string;
+  side: string;
+  line: number | null;
+  title: string;
+  modelProbability: number;
+  marketPrice: number;
+  recommended: boolean;
+  eventStart: string;
+  awayTeam: string;
+  homeTeam: string;
+};
 
+export async function pgSavePrediction(
+  row: PredictionRecord,
+): Promise<"added" | "updated" | "settled"> {
+  const db = pool();
+
+  const result = await db.query(
+    `INSERT INTO prediction_history (
+      id, event_id, sport, game, market, side, line, title,
+      model_probability, market_price, recommended,
+      event_start, away_team, home_team
+    )
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+    ON CONFLICT (id) DO UPDATE SET
+      market_price = EXCLUDED.market_price
+    WHERE prediction_history.result IS NULL
+    RETURNING id`,
+    [
+      row.id,
+      row.eventId,
+      row.sport,
+      row.game,
+      row.market,
+      row.side,
+      row.line,
+      row.title,
+      row.modelProbability,
+      row.marketPrice,
+      row.recommended,
+      row.eventStart,
+      row.awayTeam,
+      row.homeTeam,
+    ],
+  );
+
+  if (result.rowCount) {
+    return result.rows[0].id === row.id ? "added" : "updated";
+  }
+
+  return "settled";
+}
+
+export async function pgReadOpenPredictions(): Promise<PredictionRecord[]> {
+  const result = await pool().query(
+    `SELECT id, event_id, sport, game, market, side, line, title,
+      model_probability, market_price, recommended,
+      event_start, away_team, home_team
+     FROM prediction_history
+     WHERE result IS NULL
+     ORDER BY event_start ASC`,
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    eventId: row.event_id,
+    sport: row.sport,
+    game: row.game,
+    market: row.market,
+    side: row.side,
+    line: num(row.line),
+    title: row.title,
+    modelProbability: num(row.model_probability) ?? 0,
+    marketPrice: num(row.market_price) ?? 0,
+    recommended: row.recommended,
+    eventStart: row.event_start instanceof Date
+      ? row.event_start.toISOString()
+      : new Date(row.event_start).toISOString(),
+    awayTeam: row.away_team,
+    homeTeam: row.home_team,
+  }));
+}
+
+export async function pgSettlePrediction(
+  id: string,
+  result: "hit" | "miss" | "push",
+): Promise<"settled" | "already"> {
+  const updated = await pool().query(
+    `UPDATE prediction_history
+     SET result = $2, settled_at = now()
+     WHERE id = $1 AND result IS NULL
+     RETURNING id`,
+    [id, result],
+  );
+
+  return updated.rowCount ? "settled" : "already";
+}
 export async function pgClose(): Promise<void> {
   const existing = globalRef.__deskPool__;
   if (!existing) return;
