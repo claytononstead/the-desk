@@ -142,17 +142,6 @@ const perMinute = history.length
   ? 0.65 * (base / role.minutes) + 0.35 * recentRate
   : base / role.minutes;
 
-const recentTotal = history.reduce(
-  (sum, row) => sum + (stat === "PTS" ? row.pts : stat === "REB" ? row.reb : row.ast),
-  0,
-);
-
-const recentMinutesTotal = history.reduce((sum, row) => sum + row.minutes, 0);
-const recentRate = recentMinutesTotal > 0 ? recentTotal / recentMinutesTotal : base / role.minutes;
-
-const perMinute = history.length
-  ? 0.65 * (base / role.minutes) + 0.35 * recentRate
-  : base / role.minutes;
 
 const blowout = blowoutChance(teamWin);
 const foulCut = prior.ppg >= 22 ? 6 : 4;
