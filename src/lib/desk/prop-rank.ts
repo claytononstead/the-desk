@@ -267,7 +267,10 @@ function drawProp(input: {
 }): { mean: number; over: number; bins: number[]; binMax: number } {
   const rand = mulberry32(input.seed);
   const n = 600;
-  const samples: number[] = [];
+ const samples: number[] = [];
+const minuteSamples: number[] = [];
+let blowCount = 0;
+let foulCount = 0;
   const foulP = input.stat === "PTS" ? 0.12 : 0.08;
   const noise = input.stat === "PTS" ? 0.22 : 0.28;
   for (let i = 0; i < n; i++) {
