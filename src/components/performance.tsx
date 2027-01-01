@@ -30,6 +30,7 @@ function unitProfit(american: number, hit: boolean): number {
 export function Performance() {
   const [rows, setRows] = useState<Row[]>([]);
   const [graded, setGraded] = useState<GradedBet[]>([]);
+  const [propGraded, setPropGraded] = useState<GradedBet[]>([]);
   const [logged, setLogged] = useState(0);
   const [propSettled, setPropSettled] = useState(0);
   const [splits, setSplits] = useState<SplitScore[]>([]);
