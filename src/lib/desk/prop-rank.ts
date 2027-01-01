@@ -297,7 +297,7 @@ const foul = !blow && rand() < foulP;
 if (blow) blowCount++;
 if (foul) foulCount++;
     let minutes = input.expected + (rand() - 0.45) * (input.high - input.low) * 0.35;
-    if (blow) minutes = input.low + rand() * Math.max(1, input.expected - input.low) * 0.4;
+  if (blow) minutes = input.low + rand() * Math.max(1, input.expected - input.low) * 0.7;
     else if (foul) minutes = Math.max(input.low * 0.7, input.expected - input.foulCut * (0.4 + rand()));
     minutes = Math.max(0, Math.min(44, minutes));
     minuteSamples.push(minutes);
