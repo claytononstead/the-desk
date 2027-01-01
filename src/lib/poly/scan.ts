@@ -422,7 +422,7 @@ if (openPlayers.length) {
   }
   if (totalQuote?.line != null) {
     const projected = sim.meanAway + sim.meanHome;
-    const shown = projected * 0.5 + totalQuote.line * 0.5;
+    const shown = projected;
     const sd = sport === "nfl" ? 10 : 18;
     const over = 1 - phi((totalQuote.line - shown) / sd);
     const totalLine = `Projected total ${shown.toFixed(1)} against ${totalQuote.line}. Half of that is the market.`;
