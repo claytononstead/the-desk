@@ -154,3 +154,28 @@ export function markJob(name: JobName, note: string): Promise<void> {
     writeFileBook(book);
   });
 }
+export function savePrediction(
+  row: PredictionRecord,
+): Promise<"saved" | "settled"> {
+  if (!usesPostgres()) {
+    throw new Error("Prediction history currently requires PostgreSQL.");
+  }
+  return pgSavePrediction(row);
+}
+
+export function readOpenPredictions(): Promise<PredictionRecord[]> {
+  if (!usesPostgres()) {
+    throw new Error("Prediction history currently requires PostgreSQL.");
+  }
+  return pgReadOpenPredictions();
+}
+
+export function settlePrediction(
+  id: string,
+  result: "hit" | "miss" | "push",
+): Promise<"settled" | "already"> {
+  if (!usesPostgres()) {
+    throw new Error("Prediction history currently requires PostgreSQL.");
+  }
+  return pgSettlePrediction(id, result);
+}
