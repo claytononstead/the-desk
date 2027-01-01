@@ -186,11 +186,8 @@ if (!stop) setLogs(recentLogs);
           setLeft(pulled);
           setNote(top.length ? "" : "No prop book is posted for these games yet.");
         }
-        const ids = top.map((pick) => pick.athleteId).filter(Boolean);
-        if (ids.length) {
-          const next = await loadLogs({ data: { ids } }).catch(() => ({}));
-          if (!stop) setLogs(next);
-        }
+        
+        
       } catch (err) {
         if (!stop) setNote(err instanceof Error ? err.message : "Props did not load.");
       }
