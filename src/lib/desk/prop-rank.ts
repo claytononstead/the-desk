@@ -138,9 +138,10 @@ const recentTotal = history.reduce(
 const recentMinutesTotal = history.reduce((sum, row) => sum + row.minutes, 0);
 const recentRate = recentMinutesTotal > 0 ? recentTotal / recentMinutesTotal : base / role.minutes;
 
+const seasonRate = base / role.minutes;
 const perMinute = history.length
-  ? 0.60 * (base / role.minutes) + 0.40 * recentRate
-  : base / role.minutes;
+  ? 0.50 * seasonRate + 0.50 * recentRate
+  : seasonRate;
 
 
 const blowout = blowoutChance(teamWin);
