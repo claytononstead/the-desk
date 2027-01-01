@@ -10,7 +10,7 @@ import { saveFeedSnapshot } from "@/lib/worker/feed-store";
 export const loadLogs = createServerFn({ method: "POST" })
   .validator((data: unknown) => {
     const ids = (data as { ids?: unknown[] } | null)?.ids ?? [];
-    return { ids: [...new Set(ids.map(String).filter(Boolean))].slice(0, 15) };
+    return { ids: [...new Set(ids.map(String).filter(Boolean))].slice(0, 100) };
   })
   .handler(async ({ data }) => {
     const logs: Record<string, { pts: number; reb: number; ast: number; minutes: number; opp: string }[]> = {};
