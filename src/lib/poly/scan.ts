@@ -425,7 +425,7 @@ if (openPlayers.length) {
     const shown = projected;
     const sd = sport === "nfl" ? 10 : 18;
     const over = 1 - phi((totalQuote.line - shown) / sd);
-    const totalLine = `Projected total ${shown.toFixed(1)} against ${totalQuote.line}. Half of that is the market.`;
+    const totalLine = `Simulation projected total ${shown.toFixed(1)} against market line ${totalQuote.line}.`;
     offerPair(
       plays,
       watched,
