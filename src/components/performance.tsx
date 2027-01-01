@@ -96,7 +96,7 @@ export function Performance() {
         if (!stop) setLogged(calls.length);
         const already = JSON.parse(localStorage.getItem("desk-prop-graded-v1") || "[]") as GradedBet[];
         const seen = new Set(already.map((row) => row.id));
-        const slate = await loadSlate({ data: { sport: "nba" } }).catch(() => null);
+        const slate = await loadSlate().catch(() => null);
         const finals = new Set((slate?.games ?? []).filter((game) => game.state === "post").map((game) => game.id));
         const pending = [...new Set(calls.filter((row) => finals.has(row.eventId)).map((row) => row.eventId))];
         console.log("Prop grading check:", {
