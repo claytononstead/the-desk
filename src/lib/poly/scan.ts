@@ -57,7 +57,7 @@ type SideQuote = {
   cover?: number | null;
 };
 
-const OPEN = /questionable|day[- ]to[- ]day|probable|game[- ]time/i;
+const OPEN = /questionable|day[- ]to[- ]day|game[- ]time/i;
 const OUT = /out|doubtful/i;
 
 let cache: { at: number; board: EdgeBoard } | null = null;
