@@ -222,7 +222,7 @@ if (!stop) setLogs(recentLogs);
             <p className="mt-3 text-sm text-ink">{versus(logs[pick.athleteId], pick)}</p>
             <p className="mt-1 text-sm text-muted">{pick.oppNote}</p>
             <p className="mt-1 text-sm text-ink">{pick.minutes}</p>
-            <LogChart values={logValues(logs[pick.athleteId], pick.prop)} line={pick.line} />
+           <LogChart rows={logs[pick.athleteId]} line={pick.line} prop={pick.prop} />
             <p className="mt-1 text-sm text-ink">{pick.why}</p>
             <p className="mt-1 text-sm text-ada">{pick.risk}</p>
           </li>
@@ -273,33 +273,48 @@ function readCalls(): PropCall[] {
   }
 }
 
-function LogChart({ values, line }: { values: number[] | null; line: number }) {
-  if (!values) return <p className="mt-3 text-xs text-muted">Last 15 are still loading.</p>;
-  if (!values.length) return <p className="mt-3 text-xs text-muted">No game log for this player.</p>;
+function LogChart({ rows, line, prop }: {
+  rows: LogRow[] | undefined;
+  line: number;
+  prop: string;
+}) {
+  if (!rows) return <p className="mt-3 text-xs text-muted">Last 15 are still loading.</p>;
+  if (!rows.length) return <p className="mt-3 text-xs text-muted">No game log for this player.</p>;
 
+  const values = rows.map((row) =>
+    prop === "rebounds" ? row.reb : prop === "assists" ? row.ast : row.pts
+  );
   const max = Math.max(line, ...values, 1);
   const clears = values.filter((value) => value > line).length;
 
   return (
     <div className="mt-3">
-      <p className="text-xs text-muted">Last {values.length}. Green cleared {line}. Red did not.</p>
+      <p className="text-xs text-muted">Last {rows.length} games. Green cleared {line}. Red did not.</p>
       <div className="mt-1 flex h-14 items-end gap-0.5">
-        {values.map((value, index) => (
-          <div
-            key={index}
-            className={`flex-1 rounded-sm ${value > line ? "bg-enzo" : "bg-rocco"}`}
-            style={{ height: `${Math.max(8, (value / max) * 100)}%` }}
-            title={`Game ${index + 1}: ${value}`}
-          />
-        ))}
+        {rows.map((row, index) => {
+          const value = values[index];
+          return (
+            <div
+              key={index}
+              className={`flex-1 rounded-sm ${value > line ? "bg-enzo" : "bg-rocco"}`}
+              style={{ height: `${Math.max(8, (value / max) * 100)}%` }}
+              title={`Game ${index + 1}: ${value} ${prop}, ${row.minutes} minutes`}
+            />
+          );
+        })}
       </div>
       <p className="mt-1 text-xs text-muted">
-        {clears} of {values.length} cleared the line. That is history. It is not the ticket.
+        {clears} of {rows.length} cleared the line.
+      </p>
+      <p className="mt-2 text-xs text-muted">
+        Minutes by game: {rows.map((row) => row.minutes).join(" / ")}
+      </p>
+      <p className="text-xs text-muted">
+        {prop} by game: {values.join(" / ")}
       </p>
     </div>
   );
 }
-
 function logValues(rows: LogRow[] | undefined, prop: string): number[] | null {
   if (!rows) return null;
   if (prop === "rebounds") return rows.map((row) => row.reb);
