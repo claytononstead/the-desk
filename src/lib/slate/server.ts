@@ -53,17 +53,7 @@ export const gradeTennis = createServerFn({ method: "POST" })
   .handler(async ({ data }) => gradeTennisCalls(data.calls));
 
 
-  export const loadLogs = createServerFn({ method: "POST" })
-  .validator((data: unknown) => {
-    const ids = (data as { ids?: unknown[] } | null)?.ids ?? [];
-    return { ids: ids.map(String).filter(Boolean).slice(0, 15) };
-  })
-  .handler(async ({ data }) => {
-    const logs: Record<string, { pts: number; reb: number; ast: number; minutes: number; opp: string }[]> = {};
-    for (const id of data.ids) logs[id] = await recentLog(id);
-    await saveFeedSnapshot("player-logs", logs);
-    return logs;
-  });
+
 
 export const loadBoxes = createServerFn({ method: "POST" })
   .validator((data: unknown) => {
