@@ -303,11 +303,12 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
   }
   let nbaHurt = new Map<string, Hurt[]>();
   let nflHurt = new Map<string, Hurt[]>();
-  try {
-    nbaHurt = await injuryMap("basketball/nba");
-  } catch {
-    notes.push("NBA injury feed did not verify.");
-  }
+ try {
+  nbaHurt = await injuryMap("basketball/nba");
+  notes.push(`NBA injury feed loaded for ${nbaHurt.size} teams.`);
+} catch (err) {
+  notes.push(`NBA injury feed failed: ${err instanceof Error ? err.message : String(err)}`);
+}
   try {
     if (nflEvents.length) nflHurt = await injuryMap("football/nfl");
   } catch {
