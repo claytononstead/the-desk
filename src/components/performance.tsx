@@ -98,7 +98,7 @@ export function Performance() {
         const seen = new Set(already.map((row) => row.id));
         const slate = await loadSlate().catch(() => null);
         const finals = new Set((slate?.games ?? []).filter((game) => game.state === "post").map((game) => game.id));
-        const pending = [...new Set(calls.filter((row) => finals.has(row.eventId)).map((row) => row.eventId))];
+       const pending = [...new Set(calls.map((row) => row.eventId))];
         console.log("Prop grading check:", {
   calls: calls.length,
   finals: finals.size,
