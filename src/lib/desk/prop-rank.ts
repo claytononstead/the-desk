@@ -194,6 +194,9 @@ const pace = (team.pace + opp.pace) / 2 / leaguePace;
         contract: chance,
         title,
         projection: mean,
+        avgMinutes: drawn.avgMinutes,
+blowRate: drawn.blowRate,
+foulRate: drawn.foulRate,
         odds: null,
         recommended: false,
       };
