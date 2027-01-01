@@ -6,7 +6,7 @@ import { bankrollOf, addTicket, markJob, readBook, settleTicket } from "./store.
 import { pgClose } from "./store-pg.ts";
 import type { PaperBet } from "../desk/paper.ts";
 
-const url = process.env.DATABASE_URL?.trim();
+const url = process.env.TEST_DATABASE_URL?.trim();
 
 function ticket(id: string, gameId: string, key = "ml-home"): PaperBet {
   return {
