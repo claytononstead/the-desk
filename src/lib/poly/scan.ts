@@ -476,9 +476,10 @@ async function offerPair(
 ) {
   const second = otherAsk(quote);
   const prices = [quote.ask, second];
-  sides.forEach((side, index) => {
+  for (let index = 0; index < sides.length; index += 1) {
+    const side = sides[index];
     const ask = prices[index];
-    if (ask == null || !Number.isFinite(side.model)) return;
+   if (ask == null || !Number.isFinite(side.model)) continue;
     const bid = index === 0 ? quote.bid : 1 - quote.ask;
     const laying = side.kind === "spread" && (side.line ?? 0) < 0;
     const marquee = (side.kind === "ml" && ask >= 0.68) || (laying && ask >= 0.55);
@@ -515,7 +516,7 @@ async function offerPair(
       line: side.line ?? null,
       side: side.kind === "over" || side.kind === "under" ? null : sideOf(side.name, event),
     });
-  });
+   }
 }
 
 function loseLine(side: { name: string; kind: string; line?: number | null }, event: EventCard): string {
