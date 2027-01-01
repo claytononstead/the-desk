@@ -4,6 +4,7 @@ import { simulateNfl } from "@/lib/sim/nfl";
 import type { PlayerInput, SideInput } from "@/lib/sim/types";
 import { buildCollege, type CollegeGame } from "@/lib/slate/ncaab";
 import { confidentPlay, type Candidate, type Play, type SportId } from "./filter";
+import { savePrediction } from "@/lib/worker/store";
 
 export type Watched = {
   id: string;
@@ -462,7 +463,7 @@ const over = totalDecisions > 0 ? sim.over / totalDecisions : 0.5;
   }
 }
 
-function offerPair(
+async function offerPair(
   plays: Play[],
   watched: Watched[],
   waiting: { n: number },
