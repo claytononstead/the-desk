@@ -326,10 +326,10 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
     }
   }
   const stamp = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(Date.now());
-  for (const event of nbaEvents) scorePro(event, "nba", nbaHurt, stamp, plays, watched, waiting, checked, notes);
-  for (const event of nflEvents) scorePro(event, "nfl", nflHurt, stamp, plays, watched, waiting, checked, notes);
+  for (const event of nbaEvents) await scorePro(event, "nba", nbaHurt, stamp, plays, watched, waiting, checked, notes);
+  for (const event of nflEvents) await scorePro(event, "nfl", nflHurt, stamp, plays, watched, waiting, checked, notes);
   if (cbbNews) {
-    for (const event of cbbEvents) scoreCollege(event, college, stamp, plays, watched, waiting, checked);
+    for (const event of cbbEvents) await scoreCollege(event, college, stamp, plays, watched, waiting, checked);
   }
   plays.sort((a, b) => b.fairCents - b.askCents - (a.fairCents - a.askCents));
   const board: EdgeBoard = {
@@ -344,7 +344,7 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
   return board;
 }
 
-function scorePro(
+async function scorePro(
   event: EventCard,
   sport: "nba" | "nfl",
   hurtMap: Map<string, Hurt[]>,
@@ -419,13 +419,13 @@ const base = {
   } satisfies Partial<Candidate>;
   const ml = closest(event.quotes, "moneyline");
   if (ml) {
-    offerPair(plays, watched, waiting, checked, base, ml, [
+  await offerPair(plays, watched, waiting, checked, base, ml, [
       { name: ml.outcomes[0] ?? event.awayAbbr, model: winOf(ml.outcomes[0] ?? ""), kind: "ml", support: scoreLine, win: winOf(ml.outcomes[0] ?? ""), cover: coverOf(ml.outcomes[0] ?? "") },
       { name: ml.outcomes[1] ?? event.homeAbbr, model: winOf(ml.outcomes[1] ?? ""), kind: "ml", support: scoreLine, win: winOf(ml.outcomes[1] ?? ""), cover: coverOf(ml.outcomes[1] ?? "") },
     ], scoreLine, event);
   }
   if (spreadQuote && homeSpread != null) {
-    offerPair(
+   await offerPair(
       plays,
       watched,
       waiting,
@@ -446,7 +446,7 @@ const shown = projected;
 const totalDecisions = sim.over + sim.under;
 const over = totalDecisions > 0 ? sim.over / totalDecisions : 0.5;
     const totalLine = `Simulation projected total ${shown.toFixed(1)} against market line ${totalQuote.line}.`;
-    offerPair(
+   await offerPair(
       plays,
       watched,
       waiting,
@@ -616,7 +616,7 @@ function school(a: string, b: string): boolean {
   return tokens(left).filter((word) => tokens(right).includes(word)).length >= 2;
 }
 
-function scoreCollege(event: EventCard, games: CollegeGame[], stamp: string, plays: Play[], watched: Watched[], waiting: { n: number }, checked: { n: number }) {
+async function scoreCollege(event: EventCard, games: CollegeGame[], stamp: string, plays: Play[], watched: Watched[], waiting: { n: number }, checked: { n: number }) {
   const game = games.find(
     (row) => (school(event.awayName, row.away) && school(event.homeName, row.home)) || (school(event.awayName, row.home) && school(event.homeName, row.away)),
   );
@@ -644,7 +644,7 @@ function scoreCollege(event: EventCard, games: CollegeGame[], stamp: string, pla
   const coverHome = homeSpread == null ? null : 1 - phi((-homeSpread - margin) / 11);
   const coverAway = coverHome == null ? null : 1 - coverHome;
   if (ml) {
-    offerPair(
+   await offerPair(
       plays,
       watched,
       waiting,
@@ -660,7 +660,7 @@ function scoreCollege(event: EventCard, games: CollegeGame[], stamp: string, pla
     );
   }
   if (spreadQuote && homeSpread != null && coverHome != null && coverAway != null) {
-    offerPair(
+   await offerPair(
       plays,
       watched,
       waiting,
