@@ -222,8 +222,8 @@ if (!stop) setLogs(recentLogs);
             </div>
              <div className="mt-2 grid grid-cols-2 gap-2">
                <Cell label="Avg simulated minutes" value={typeof pick.avgMinutes === "number" ? pick.avgMinutes.toFixed(1) : "Missing"} />
-  <Cell label="Blowout draws" value={`${Math.round(pick.blowRate * 100)}%`} />
-  <Cell label="Foul trouble draws" value={`${Math.round(pick.foulRate * 100)}%`} />
+  <Cell label="Blowout draws" value={typeof pick.blowRate === "number" ? `${Math.round(pick.blowRate * 100)}%` : "Missing"} />
+<Cell label="Foul trouble draws" value={typeof pick.foulRate === "number" ? `${Math.round(pick.foulRate * 100)}%` : "Missing"} />
 </div>
             <p className="mt-3 text-sm text-ink">{versus(logs[pick.athleteId], pick)}</p>
             <p className="mt-1 text-sm text-muted">{pick.oppNote}</p>
