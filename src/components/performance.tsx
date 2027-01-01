@@ -171,7 +171,7 @@ export function Performance() {
   const avg = points.length ? points.reduce((sum, n) => sum + n, 0) / points.length : null;
   const rate = settled.length ? wins.length / settled.length : null;
 
-  const bands = calibration(graded);
+  const bands = calibration(graded.filter((row) => row.recommended !== false));
   const split = summarizeSplits(splits);
 
   return (
