@@ -295,7 +295,18 @@ if (foul) foulCount++;
     const index = Math.min(7, Math.floor((value / binMax) * 8));
     bins[index] = (bins[index] ?? 0) + 1;
   }
-  return { mean, over, bins, binMax };
+  const avgMinutes =
+  minuteSamples.reduce((sum, value) => sum + value, 0) / n;
+
+return {
+  mean,
+  over,
+  bins,
+  binMax,
+  avgMinutes,
+  blowRate: blowCount / n,
+  foulRate: foulCount / n,
+};
 }
 
 function closestLine(lines: { line: string; price: string | null }[]): { line: number; price: string; other: string } | null {
