@@ -384,8 +384,9 @@ if (openPlayers.length) {
   const winOf = (name: string) => nameWin(name, event, awayWin, homeWin);
   const coverOf = (name: string) => nameWin(name, event, awayCover, homeCover);
   const scoreLine = `Projected ${sim.meanAway.toFixed(0)}–${sim.meanHome.toFixed(0)}. ${event.homeAbbr} by ${(sim.meanHome - sim.meanAway).toFixed(1)}.`;
-  const verified = newsOk ? `Injuries checked ${stamp} ET.${reportOpen ? " A tag is still open." : " No open tags."}` : "Injury feed missing.";
-  const base = {
+ const verified = newsOk
+  ? `Injury feed loaded ${stamp} ET. Unresolved player statuses are listed in diagnostics.`
+  : "Injury feed missing.";
     sport,
     hours,
     reportOpen,
