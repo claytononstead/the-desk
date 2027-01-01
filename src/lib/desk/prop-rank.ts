@@ -127,7 +127,7 @@ const recentMinutes = history.length
   : role.minutes;
 
 const roleMinutes = history.length
-  ? role.minutes * 0.7 + recentMinutes * 0.3
+  ? role.minutes * 0.3 + recentMinutes * 0.7
   : role.minutes;
 
 const recentTotal = history.reduce(
