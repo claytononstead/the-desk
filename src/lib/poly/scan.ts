@@ -358,9 +358,23 @@ function scorePro(
   const awayHurt = hurtMap.get(event.awayAbbr) ?? [];
   const homeHurt = hurtMap.get(event.homeAbbr) ?? [];
 const reportOpen = false;
-const openPlayers = [...awayHurt, ...homeHurt].filter((row) => OPEN.test(row.status));
+const awayTeam = sport === "nba"
+  ? NBA_TEAMS.find((row) => row.id === event.awayAbbr)
+  : null;
+const homeTeam = sport === "nba"
+  ? NBA_TEAMS.find((row) => row.id === event.homeAbbr)
+  : null;
+
+const openPlayers = [...awayHurt, ...homeHurt].filter((row) =>
+  OPEN.test(row.status) &&
+  (
+    awayTeam?.players.some((player) => sameName(row.name, player.name)) ||
+    homeTeam?.players.some((player) => sameName(row.name, player.name))
+  )
+);
+
 if (openPlayers.length) {
-  notes.push(`${event.title}: unresolved players: ${openPlayers.map((row) => `${row.name} (${row.status})`).join(", ")}.`);
+  notes.push(`${event.title}: unresolved rostered players: ${openPlayers.map((row) => `${row.name} (${row.status})`).join(", ")}.`);
 }
   const hours = hoursUntil(event.start);
   const away = sport === "nba" ? nbaSide(event.awayAbbr, awayHurt) : nflSide(event.awayAbbr, awayHurt);
