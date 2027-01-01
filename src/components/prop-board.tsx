@@ -68,7 +68,39 @@ export function PropBoard() {
         const slate = await loadSlate({ data: { sport: "nba" } });
         const games = slate.games.filter((game) => game.state === "pre");
         const ranked: PropPick[] = [];
-        const calls: PropCall[] = [];
+const calls: PropCall[] = [];
+const allCards = await Promise.all(
+  games.map(async (game) => {
+    try {
+      const card = await loadCard({
+        data: {
+          sport: "nba",
+          eventId: game.id,
+          homeId: game.homeId,
+          awayId: game.awayId,
+          homeAbbr: game.homeAbbr,
+          awayAbbr: game.awayAbbr,
+        },
+      });
+      return { game, card };
+    } catch {
+      return null;
+    }
+  }),
+);
+
+const ids = [...new Set(
+  allCards
+    .filter((item) => item !== null)
+    .flatMap((item) => item.card.pack.markets.flatMap((market) => market.players.map((player) => player.id)))
+    .filter(Boolean),
+)].slice(0, 15);
+
+const recentLogs = ids.length
+  ? await loadLogs({ data: { ids } }).catch(() => ({}))
+  : {};
+
+if (!stop) setLogs(recentLogs);
         for (const game of games) {
           if (stop) return;
           try {
