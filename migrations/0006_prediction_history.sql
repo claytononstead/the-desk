@@ -12,9 +12,11 @@ CREATE TABLE IF NOT EXISTS prediction_history (
   recommended BOOLEAN NOT NULL DEFAULT FALSE,
   result TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  settled_at TIMESTAMPTZ,
-  UNIQUE (event_id, market, side)
+  settled_at TIMESTAMPTZ
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS prediction_history_identity_idx
+  ON prediction_history (event_id, market, side, COALESCE(line, 0));
 
 CREATE INDEX IF NOT EXISTS prediction_history_settlement_idx
   ON prediction_history (sport, market, result);
