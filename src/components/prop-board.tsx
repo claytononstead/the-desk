@@ -138,7 +138,7 @@ if (!stop) setLogs(recentLogs);
   }
 }
          
-        }
+        
         ranked.sort((a, b) => b.profitPer100 * b.probability - a.profitPer100 * a.probability);
         const prior = readCalls();
         const byCall = new Map(prior.map((row) => [row.id, row]));
