@@ -18,6 +18,9 @@ export type PropPick = {
   player: string;
   prop: string;
   projection: number;
+    avgMinutes: number;
+  blowRate: number;
+  foulRate: number;
   line: number;
   bins: number[];
   binMax: number;
