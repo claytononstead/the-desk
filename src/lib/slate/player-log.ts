@@ -136,9 +136,11 @@ export async function boxLines(eventId: string): Promise<BoxLine[]> {
       ? (side.statistics as Json[])
       : [];
 
-    const names = Array.isArray(stats[0]?.names)
-      ? (stats[0].names as string[])
-      : [];
+const names = Array.isArray(stats[0]?.labels)
+  ? (stats[0].labels as string[])
+  : Array.isArray(stats[0]?.names)
+    ? (stats[0].names as string[])
+    : [];
 
     const pts = names.indexOf("PTS");
     const reb = names.indexOf("REB");
