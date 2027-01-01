@@ -187,11 +187,7 @@ if (!stop) setLogs(recentLogs);
             <span className="text-right">Proj</span>
             <span className="text-right">Line</span>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-  <Cell label="Avg simulated minutes" value={pick.avgMinutes.toFixed(1)} />
-  <Cell label="Blowout draws" value={`${Math.round(pick.blowRate * 100)}%`} />
-  <Cell label="Foul trouble draws" value={`${Math.round(pick.foulRate * 100)}%`} />
-</div>
+         
           {picks.map((pick) => (
             <div key={pick.id} className="grid grid-cols-4 gap-2 border-b border-line px-2 py-2 text-sm text-ink last:border-0">
               <span className="truncate">{pick.player.split(" ").slice(-1)}</span>
@@ -224,6 +220,11 @@ if (!stop) setLogs(recentLogs);
               <Cell label="Season avg" value={pick.playerAvg.toFixed(1)} />
               <Cell label="Mean of draws" value={pick.projection.toFixed(1)} />
             </div>
+             <div className="mt-2 grid grid-cols-2 gap-2">
+  <Cell label="Avg simulated minutes" value={pick.avgMinutes.toFixed(1)} />
+  <Cell label="Blowout draws" value={`${Math.round(pick.blowRate * 100)}%`} />
+  <Cell label="Foul trouble draws" value={`${Math.round(pick.foulRate * 100)}%`} />
+</div>
             <p className="mt-3 text-sm text-ink">{versus(logs[pick.athleteId], pick)}</p>
             <p className="mt-1 text-sm text-muted">{pick.oppNote}</p>
             <p className="mt-1 text-sm text-ink">{pick.minutes}</p>
