@@ -62,7 +62,7 @@ export const gradeTennis = createServerFn({ method: "POST" })
 export const loadBoxes = createServerFn({ method: "POST" })
   .validator((data: unknown) => {
     const ids = (data as { ids?: unknown[] } | null)?.ids ?? [];
-    return { ids: ids.map(String).filter(Boolean).slice(0, 6) };
+    return { ids: ids.map(String).filter(Boolean).slice(0, 100) };
   })
   .handler(async ({ data }) => {
     const boxes: Record<string, { name: string; pts: number; reb: number; ast: number }[]> = {};
