@@ -421,10 +421,10 @@ if (openPlayers.length) {
     );
   }
   if (totalQuote?.line != null) {
-    const projected = sim.meanAway + sim.meanHome;
-    const shown = projected;
-    const sd = sport === "nfl" ? 10 : 18;
-    const over = 1 - phi((totalQuote.line - shown) / sd);
+const projected = sim.meanAway + sim.meanHome;
+const shown = projected;
+const totalDecisions = sim.over + sim.under;
+const over = totalDecisions > 0 ? sim.over / totalDecisions : 0.5;
     const totalLine = `Simulation projected total ${shown.toFixed(1)} against market line ${totalQuote.line}.`;
     offerPair(
       plays,
