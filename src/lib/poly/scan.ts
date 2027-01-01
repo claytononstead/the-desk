@@ -486,7 +486,16 @@ async function offerPair(
     const model = side.model;
     const game = `${event.awayAbbr} @ ${event.homeAbbr}`;
     const title = sideName(side.name, side.kind, side.line ?? null, game);
-    const id = `${base.sport}:${quote.question}:${side.name}`;
+    const market =
+  side.kind === "ml" ? "moneyline" :
+  side.kind === "spread" ? "spread" : "total";
+const predictionSide =
+  side.kind === "over" || side.kind === "under"
+    ? side.kind
+    : sideOf(side.name, event);
+if (!predictionSide) continue;
+const line = side.line ?? null;
+const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:${line === null ? "none" : line}`;
     const sims = base.sport === "nba" ? 500 : base.sport === "nfl" ? 400 : 0;
     const raw = side.model;
     const method =
@@ -494,7 +503,7 @@ async function offerPair(
         ? "Not a simulation. College is a normal curve, standard deviation 11, around the record margin. Nothing here was fit to old bets."
         : `${sims} sims. Ratings are season-to-date through Dec 27, 2026. ${Math.round(raw * 100)}% is the sim. It is not pulled toward 50%. It changes only after this sport and market have settled results.`;
     watched.push({ id, sport: (base.sport ?? "nba") as SportId, title, ask, model });
-    pushPlay(plays, waiting, checked, {
+        const candidate: Candidate = {
       ...(base as Candidate),
       id,
       title,
@@ -511,11 +520,32 @@ async function offerPair(
       raw,
       sims,
       method,
-      game: `${event.awayAbbr} @ ${event.homeAbbr}`,
+      game,
       market: side.kind,
-      line: side.line ?? null,
-      side: side.kind === "over" || side.kind === "under" ? null : sideOf(side.name, event),
+      line,
+      side: predictionSide === "home" || predictionSide === "away"
+        ? predictionSide
+        : null,
+    };
+
+    await savePrediction({
+      id,
+      eventId: event.slug,
+      sport: base.sport ?? "nba",
+      game,
+      market,
+      side: predictionSide,
+      line,
+      title,
+      modelProbability: model,
+      marketPrice: ask,
+      recommended: Boolean(confidentPlay(candidate)),
+      eventStart: event.start,
+      awayTeam: event.awayName,
+      homeTeam: event.homeName,
     });
+
+    pushPlay(plays, waiting, checked, candidate);
    }
 }
 
