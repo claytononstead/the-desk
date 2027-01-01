@@ -119,35 +119,7 @@ export function scanProps(
       const lost = gone.reduce((sum, row) => sum + (stat === "PTS" ? row.ppg : stat === "REB" ? row.rpg : row.apg), 0);
       const bump = Math.min(0.12, lost / (stat === "PTS" ? 120 : 40));
       const role = seasonRole(prior.ppg);
-const history = (recentLogs[player.id] ?? []).filter((row) => row.minutes > 0);
-
-const recentMinutes = history.length
-  ? history.reduce((sum, row) => sum + row.minutes, 0) / history.length
-  : role.minutes;
-
-const roleMinutes = history.length
-  ? role.minutes * 0.7 + recentMinutes * 0.3
-  : role.minutes;
-
-const recentTotal = history.reduce(
-  (sum, row) =>
-    sum +
-    (stat === "PTS" ? row.pts : stat === "REB" ? row.reb : row.ast),
-  0,
-);
-
-const recentMinutesTotal = history.reduce((sum, row) => sum + row.minutes, 0);
-
-const recentRate = recentMinutesTotal > 0
-  ? recentTotal / recentMinutesTotal
-  : base / role.minutes;
-      const blowout = blowoutChance(teamWin);
-      const foulCut = prior.ppg >= 22 ? 6 : 4;
-      const extra = Math.min(4, gone.length * 2);
-      const expected = role.minutes * (1 - blowout * (role.role === "starter" ? 0.18 : 0.05)) + extra;
-      const low = Math.max(8, expected - foulCut - blowout * 8);
-      const high = Math.min(42, role.role === "starter" && blowout < 0.2 ? role.minutes + 3 + extra : expected + 2);
-     const base = stat === "PTS" ? prior.ppg : stat === "REB" ? prior.rpg : prior.apg;
+const base = stat === "PTS" ? prior.ppg : stat === "REB" ? prior.rpg : prior.apg;
 
 const history = (recentLogs[player.id] ?? []).filter(
   (row) => row.minutes > 0,
@@ -155,6 +127,10 @@ const history = (recentLogs[player.id] ?? []).filter(
 
 const recentMinutes = history.length
   ? history.reduce((sum, row) => sum + row.minutes, 0) / history.length
+  : role.minutes;
+
+const roleMinutes = history.length
+  ? role.minutes * 0.7 + recentMinutes * 0.3
   : role.minutes;
 
 const recentTotal = history.reduce(
@@ -175,7 +151,14 @@ const recentRate = recentMinutesTotal > 0
 const perMinute = history.length
   ? 0.65 * (base / role.minutes) + 0.35 * recentRate
   : base / role.minutes;
-      const pace = (team.pace + opp.pace) / 2 / leaguePace;
+
+const blowout = blowoutChance(teamWin);
+const foulCut = prior.ppg >= 22 ? 6 : 4;
+const extra = Math.min(4, gone.length * 2);
+const expected = roleMinutes * (1 - blowout * (role.role === "starter" ? 0.18 : 0.05)) + extra;
+const low = Math.max(8, expected - foulCut - blowout * 8);
+const high = Math.min(42, role.role === "starter" && blowout < 0.2 ? roleMinutes + 3 + extra : expected + 2);
+const pace = (team.pace + opp.pace) / 2 / leaguePace;
       const factor = stat === "PTS" ? pace * (opp.drtg / leagueDrtg) : stat === "REB" ? pace * (leagueOrt / Math.max(100, opp.ortg)) : pace * (team.ortg / leagueOrt);
       const drawn = drawProp({
         seed: hash(`${game.id}:${prior.name}:${stat}`),
