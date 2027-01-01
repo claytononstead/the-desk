@@ -387,6 +387,8 @@ if (openPlayers.length) {
  const verified = newsOk
   ? `Injury feed loaded ${stamp} ET. Unresolved player statuses are listed in diagnostics.`
   : "Injury feed missing.";
+
+const base = {
     sport,
     hours,
     reportOpen,
