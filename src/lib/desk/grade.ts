@@ -14,6 +14,7 @@ export type GradedBet = {
   title: string;
   contract: number;
   hit: boolean;
+  recommended?: boolean;
 };
 
 export function gradeContract(bet: OpenBet, awayScore: number, homeScore: number): boolean | null {
