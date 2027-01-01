@@ -101,7 +101,42 @@ const recentLogs = ids.length
   : {};
 
 if (!stop) setLogs(recentLogs);
-        for (const game of games) {
+       for (const item of allCards) {
+  if (stop) return;
+  if (!item) continue;
+
+  const { game, card } = item;
+
+  try {
+    const withInjuries: SlateGame = {
+      ...game,
+      injuries: card.form.injuries.length
+        ? card.form.injuries
+        : game.injuries,
+    };
+
+    const home = side(game.homeAbbr, withInjuries.injuries);
+    const away = side(game.awayAbbr, withInjuries.injuries);
+
+    if (!home || !away) continue;
+
+    const sim = simulateNba({
+      home,
+      away,
+      n: 500,
+      seed: 20261231,
+      homeField: true,
+      spread: game.spreadHome == null ? null : Number(game.spreadHome),
+      totalLine: game.total == null ? null : Number(game.total),
+    });
+
+    const book = scanProps(withInjuries, sim, card.pack, recentLogs);
+    ranked.push(...book.picks);
+    calls.push(...book.calls);
+  } catch {
+    /* one game with no prop book does not blank the board */
+  }
+}
           if (stop) return;
           try {
             const card = await loadCard({
