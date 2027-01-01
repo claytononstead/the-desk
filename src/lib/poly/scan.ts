@@ -376,7 +376,7 @@ const openPlayers = [...awayHurt, ...homeHurt].filter((row) =>
 const reportOpen = newsOk && openPlayers.length > 0;
 
 if (openPlayers.length) {
-  notes.push(`${event.title}: unresolved rostered players: ${openPlayers.map((row) => `${row.name} (${row.status})`).join(", ")}.`);
+  notes.push(`${event.awayAbbr} @ ${event.homeAbbr}: unresolved rostered players: ${openPlayers.map((row) => `${row.name} (${row.status})`).join(", ")}.`);
 }
   const hours = hoursUntil(event.start);
   const away = sport === "nba" ? nbaSide(event.awayAbbr, awayHurt) : nflSide(event.awayAbbr, awayHurt);
