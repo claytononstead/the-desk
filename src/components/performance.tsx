@@ -98,7 +98,7 @@ export function Performance() {
         const seen = new Set(already.map((row) => row.id));
         const slate = await loadSlate({ data: { sport: "nba" } }).catch(() => null);
         const finals = new Set((slate?.games ?? []).filter((game) => game.state === "post").map((game) => game.id));
-        const pending = [...new Set(calls.filter((row) => finals.has(row.eventId) && !seen.has(row.id)).map((row) => row.eventId))];
+        const pending = [...new Set(calls.filter((row) => finals.has(row.eventId)).map((row) => row.eventId))];
         const scored: SplitScore[] = [];
         if (pending.length) {
           const boxes = await loadBoxes({ data: { ids: pending } });
