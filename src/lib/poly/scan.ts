@@ -357,13 +357,13 @@ function scorePro(
   const newsOk = hurtMap.size > 0;
   const awayHurt = hurtMap.get(event.awayAbbr) ?? [];
   const homeHurt = hurtMap.get(event.homeAbbr) ?? [];
-const reportOpen = newsOk && openPlayers.length > 0;
 const awayTeam = sport === "nba"
   ? NBA_TEAMS.find((row) => row.id === event.awayAbbr)
-  : null;
+  : NFL_TEAMS.find((row) => row.id === event.awayAbbr);
+
 const homeTeam = sport === "nba"
   ? NBA_TEAMS.find((row) => row.id === event.homeAbbr)
-  : null;
+  : NFL_TEAMS.find((row) => row.id === event.homeAbbr);
 
 const openPlayers = [...awayHurt, ...homeHurt].filter((row) =>
   OPEN.test(row.status) &&
@@ -371,6 +371,13 @@ const openPlayers = [...awayHurt, ...homeHurt].filter((row) =>
     awayTeam?.players.some((player) => sameName(row.name, player.name)) ||
     homeTeam?.players.some((player) => sameName(row.name, player.name))
   )
+);
+
+const reportOpen = newsOk && openPlayers.length > 0;
+
+if (openPlayers.length) {
+  notes.push(`${event.title}: unresolved rostered players: ${openPlayers.map((row) => `${row.name} (${row.status})`).join(", ")}.`);
+}
 );
 
 if (openPlayers.length) {
