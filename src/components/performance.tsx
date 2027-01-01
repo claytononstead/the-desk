@@ -99,6 +99,11 @@ export function Performance() {
         const slate = await loadSlate({ data: { sport: "nba" } }).catch(() => null);
         const finals = new Set((slate?.games ?? []).filter((game) => game.state === "post").map((game) => game.id));
         const pending = [...new Set(calls.filter((row) => finals.has(row.eventId)).map((row) => row.eventId))];
+        console.log("Prop grading check:", {
+  calls: calls.length,
+  finals: finals.size,
+  pending,
+});
         const scored: SplitScore[] = [];
         if (pending.length) {
           const boxes = await loadBoxes({ data: { ids: pending } });
