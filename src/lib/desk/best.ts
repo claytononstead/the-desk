@@ -110,7 +110,7 @@ export function topForSport(rows: RankInput[], sport: string, n = 3): RankedBet[
 /** Best bets of the day across sports. Passes are left out. */
 export function topOverall(rows: RankInput[], n = 3): RankedBet[] {
   return rankRows(rows, null)
-    .filter((row) => row.take && row.ev >= 0.05 && row.ev <= 0.18 && row.confidence > 0.5 && row.confidence < 0.92)
+    .filter((row) => row.take && row.ev >= (row.sport === "tennis" ? 0.04 : 0.05) && row.ev <= 0.18 && row.confidence > 0.5 && row.confidence < 0.92)
     .slice(0, n);
 }
 
