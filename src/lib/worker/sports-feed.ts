@@ -281,7 +281,7 @@ async function refreshNbaPlayerStats(): Promise<NbaStatsSnapshot> {
 
       if (
         !Object.values(stat).slice(4).every(
-          (value) => Number.isFinite(value) && value >= 0,
+          (value) => typeof value === "number" && Number.isFinite(value) && value >= 0,
         )
       ) {
         continue;
