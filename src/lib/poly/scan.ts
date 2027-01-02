@@ -1,5 +1,6 @@
 import { NBA_TEAMS, NFL_TEAMS } from "@/lib/sim/data";
 import { simulateNba } from "@/lib/sim/nba";
+import { stableHash } from "@/lib/sim/rng";
 import { simulateNfl } from "@/lib/sim/nfl";
 import type { PlayerInput, SideInput } from "@/lib/sim/types";
 import { buildCollege, type CollegeGame } from "@/lib/slate/ncaab";
@@ -662,7 +663,7 @@ function lineFor(_quote: Quote, name: string, event: EventCard, homeSpread: numb
 }
 
 function seedOf(slug: string): number {
-  return slug.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0) || 1;
+  return stableHash(`polymarket:${slug}`);
 }
 
 function school(a: string, b: string): boolean {
