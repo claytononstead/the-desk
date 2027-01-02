@@ -108,13 +108,13 @@ export function parseNflGameLog(data: Record<string, unknown>, position = ""): N
     completions: first(["completions", ...(pos === "QB" ? ["CMP"] : [])]),
     passTds: first(["passingTouchdowns", "passTD", ...(pos === "QB" ? ["TD"] : [])]),
     interceptions: first(["interceptions", ...(pos === "QB" ? ["INT"] : [])]),
-    rushYds: first(["rushingYards", "rushYards", ...(["RB", "FB", "HB"].includes(pos) ? ["YDS"] : [])]),
+    rushYds: first(["rushingYards", "rushYards"]) >= 0 ? first(["rushingYards", "rushYards"]) : (["RB", "FB", "HB"].includes(pos) ? (yds[0] ?? -1) : -1),
     rushAttempts: first(["rushingAttempts", "rushAttempts", ...(["RB", "FB", "HB"].includes(pos) ? ["CAR", "ATT"] : [])]),
-    rushTds: first(["rushingTouchdowns", "rushTD", ...(["RB", "FB", "HB"].includes(pos) ? ["TD"] : [])]),
-    recYds: first(["receivingYards", "recYards", ...(["WR", "TE", "RB", "FB", "HB"].includes(pos) ? ["YDS"] : [])]),
+    rushTds: first(["rushingTouchdowns", "rushTD"]) >= 0 ? first(["rushingTouchdowns", "rushTD"]) : (["RB", "FB", "HB"].includes(pos) ? (td[0] ?? -1) : -1),
+    recYds: first(["receivingYards", "recYards"]) >= 0 ? first(["receivingYards", "recYards"]) : (["RB", "FB", "HB"].includes(pos) ? (yds[1] ?? -1) : (["WR", "TE"].includes(pos) ? (yds[0] ?? -1) : -1)),
     receptions: first(["receptions", ...(pos !== "QB" ? ["REC"] : [])]),
     targets: first(["targets", "TGT", "TGTS"]),
-    recTds: first(["receivingTouchdowns", "recTD", ...(["WR", "TE", "RB", "FB", "HB"].includes(pos) ? ["TD"] : [])]),
+    recTds: first(["receivingTouchdowns", "recTD"]) >= 0 ? first(["receivingTouchdowns", "recTD"]) : (["RB", "FB", "HB"].includes(pos) ? (td[1] ?? -1) : (["WR", "TE"].includes(pos) ? (td[0] ?? -1) : -1)),
   };
   // A generic YDS/TD label is only assigned when position disambiguates it.
   if (yds.length > 1 && !["RB", "FB", "HB"].includes(pos)) indices.recYds = -1;
