@@ -557,7 +557,10 @@ const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:$
       model,
       marquee,
       haircut: base.reportOpen ? 0.05 : 0.02,
-      support: side.support || edgeLine,
+      support:
+        base.sport === "cbb" && side.kind === "ml"
+          ? `${side.support || edgeLine} ${side.name}: record model ${Math.round(model * 100)}%; market ask ${Math.round(ask * 100)}¢; raw gap ${Math.round((model - ask) * 100)}¢ before fees or slippage.`
+          : side.support || edgeLine,
       edgeLine: `One probability: ${Math.round(model * 100)}%. It is the sim, not a haircut toward 50%.`,
       kill: loseLine(side, event),
       win: side.win ?? null,
