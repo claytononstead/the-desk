@@ -392,43 +392,25 @@ if (openPlayers.length) {
   const totalQuote = closest(event.quotes, "totals");
   const homeSpread = homeLine(spreadQuote, event);
   const sim =
-    sport === "nba"
-      const sim =
   sport === "nba"
-    ? simulateNba({ home, away, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null })
-    : simulateNfl({ home, away, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null });
-      : simulateNfl({ home, away, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null });
-  const n = sim.n;
-  const awayWin = sim.awayWins / n;
-  const homeWin = sim.homeWins / n;
-  const awayCover = sim.awayCover / n;
-  const homeCover = sim.homeCover / n;
-  const winOf = (name: string) => nameWin(name, event, awayWin, homeWin);
-  const coverOf = (name: string) => nameWin(name, event, awayCover, homeCover);
-  const scoreLine = `Projected ${sim.meanAway.toFixed(0)}–${sim.meanHome.toFixed(0)}. ${event.homeAbbr} by ${(sim.meanHome - sim.meanAway).toFixed(1)}.`;
- const verified = newsOk
-  ? `Injury feed loaded ${stamp} ET. Unresolved player statuses are listed in diagnostics.`
-  : "Injury feed missing.";
-
-const base = {
-    sport,
-    hours,
-    reportOpen,
-    newsOk,
-    prop: false,
-    questionableProp: false,
-    blowoutProp: false,
-    combo: false,
-    verified,
-    support: scoreLine,
-  } satisfies Partial<Candidate>;
-  const ml = closest(event.quotes, "moneyline");
-  if (ml) {
-  await offerPair(plays, watched, waiting, checked, base, ml, [
-      { name: ml.outcomes[0] ?? event.awayAbbr, model: winOf(ml.outcomes[0] ?? ""), kind: "ml", support: scoreLine, win: winOf(ml.outcomes[0] ?? ""), cover: coverOf(ml.outcomes[0] ?? "") },
-      { name: ml.outcomes[1] ?? event.homeAbbr, model: winOf(ml.outcomes[1] ?? ""), kind: "ml", support: scoreLine, win: winOf(ml.outcomes[1] ?? ""), cover: coverOf(ml.outcomes[1] ?? "") },
-    ], scoreLine, event);
-  }
+    ? simulateNba({
+        home,
+        away,
+        n: 10000,
+        seed: seedOf(event.slug),
+        homeField: true,
+        spread: homeSpread,
+        totalLine: totalQuote?.line ?? null,
+      })
+    : simulateNfl({
+        home,
+        away,
+        n: 10000,
+        seed: seedOf(event.slug),
+        homeField: true,
+        spread: homeSpread,
+        totalLine: totalQuote?.line ?? null,
+      });
   if (spreadQuote && homeSpread != null) {
    await offerPair(
       plays,
