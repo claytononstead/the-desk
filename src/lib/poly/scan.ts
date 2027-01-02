@@ -615,6 +615,7 @@ const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:$
       line,
       title,
       modelProbability: model,
+      rawModelProbability: raw,
       marketPrice: ask,
       marketBid: bid,
       recommended: Boolean(eligible),
