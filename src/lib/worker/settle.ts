@@ -37,12 +37,15 @@ async function predictionFinalScore(
   awayTeam: string,
   homeTeam: string,
 ): Promise<{ away: number; home: number } | null> {
-  const league =
-    sport === "nfl"
-      ? "football/nfl"
-      : sport === "cbb"
-        ? "basketball/mens-college-basketball"
-        : "basketball/nba";
+  const leagues: Record<string, string> = {
+    nba: "basketball/nba",
+    nfl: "football/nfl",
+    cbb: "basketball/mens-college-basketball",
+    nhl: "hockey/nhl",
+  };
+  const league = leagues[sport];
+  // Never grade an unsupported sport against an NBA scoreboard by accident.
+  if (!league) return null;
 
  const parts = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -183,8 +186,13 @@ export async function runSettlement(): Promise<string> {
     const predictions = await readOpenPredictions();
   let predictionsSettled = 0;
   let predictionsWaiting = 0;
+  let predictionsUnsupported = 0;
 
   for (const prediction of predictions) {
+    if (!["nba", "nfl", "cbb", "nhl"].includes(prediction.sport)) {
+      predictionsUnsupported += 1;
+      continue;
+    }
     const score = await predictionFinalScore(
       prediction.sport,
       prediction.eventStart,
@@ -204,9 +212,8 @@ export async function runSettlement(): Promise<string> {
   }
   const after = await readBook();
   const note =
-    open.length === 0
-      ? `No open tickets. Bankroll $${bankrollOf(after.tickets)}.`
-      : `Settled ${settled}. ${waiting} still waiting on a final score. Bankroll $${bankrollOf(after.tickets)}.`;
+    `Tickets: ${settled} settled, ${waiting} waiting. Predictions: ${predictionsSettled} settled, ${predictionsWaiting} waiting, ${predictionsUnsupported} unsupported sport(s). ` +
+    `Open tickets: ${after.tickets.filter((ticket) => ticket.result == null).length}. Bankroll ${bankrollOf(after.tickets)}.`;
   await markJob("settle", note);
   return note;
 }
