@@ -1,5 +1,5 @@
 import { devigPair, formatAmerican, impliedAmerican, parseAmerican, toDecimal } from "@/lib/desk/price";
-import { mulberry32, normal } from "@/lib/sim/rng";
+import { mulberry32, normal, stableHash } from "@/lib/sim/rng";
 import { NBA_TEAMS, nbaRatingsFresh } from "@/lib/sim/data";
 import type { SimResult } from "@/lib/sim/types";
 import type { PropPack, SlateGame } from "@/lib/slate/build";
@@ -168,7 +168,7 @@ const high = Math.min(42, role.role === "starter" && blowout < 0.2 ? roleMinutes
 const pace = (team.pace + opp.pace) / 2 / leaguePace;
       const factor = stat === "PTS" ? pace * (opp.drtg / leagueDrtg) : stat === "REB" ? pace * (leagueOrt / Math.max(100, opp.ortg)) : pace * (team.ortg / leagueOrt);
       const drawn = drawProp({
-        seed: hash(`${game.id}:${prior.name}:${stat}`),
+        seed: stableHash(`${game.id}:${prior.name}:${stat}`),
         line: pair.line,
         perMinute,
         factor,
@@ -262,9 +262,6 @@ bins: drawn.bins,
   return { picks: [...best.values()].sort((a, b) => b.profitPer100 * b.probability - a.profitPer100 * a.probability), calls };
 }
 
-function hash(text: string): number {
-  return text.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0) || 1;
-}
 
 function drawProp(input: {
   seed: number;
