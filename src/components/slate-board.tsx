@@ -8,7 +8,7 @@ import { loadCard, loadSlate, loadNbaPlayerStats } from "@/lib/slate/server";
 import type { PropMarket, PropPack, Slate, SlateGame } from "@/lib/slate/build";
 import { gameFlags, likelyProps, sideQuotes, type SideFlag } from "@/lib/slate/flags";
 import { confidentParlays, quarterKelly, sellTarget, storeParlay, waitNote, type ComboLeg } from "@/lib/slate/stake";
-import { NBA_TEAMS, NFL_TEAMS } from "@/lib/sim/data";
+import { NBA_TEAMS, NFL_TEAMS, nbaRatingsFresh, NBA_RATINGS_AS_OF } from "@/lib/sim/data";
 import type { PlayerInput, SideInput, SimResult } from "@/lib/sim/types";
 import { devigPair, formatAmerican, impliedAmerican, isHeavyFavorite, parseAmerican, toDecimal } from "@/lib/desk/price";
 import { simulateNba } from "@/lib/sim/nba";
@@ -898,6 +898,7 @@ function simulateGame(
   nbaStats: Awaited<ReturnType<typeof loadNbaPlayerStats>> | null,
 ): SimResult | null {
   if (game.state !== "pre") return null;
+  if (game.sport === "nba" && !nbaRatingsFresh()) return null;
 
   const home = tune(toSide(game, "home", nbaStats), game, "home");
   const away = tune(toSide(game, "away", nbaStats), game, "away");
