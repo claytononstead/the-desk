@@ -13,10 +13,12 @@ import {
   pgReadPredictionPerformance,
   pgReadSettledCalibration,
   pgReadMarketMovements,
+  pgReadWalkForwardBacktest,
   type MarketMovement,
   type SettledCalibrationRow,
   type PredictionPerformance,
   type PredictionRecord,
+  type WalkForwardRow,
 } from "@/lib/worker/store-pg";
 
 export type JobName = "scan" | "settle" | "health" | "refresh";
@@ -205,4 +207,9 @@ export function readMarketMovements(): Promise<MarketMovement[]> {
     return Promise.resolve([]);
   }
   return pgReadMarketMovements();
+}
+
+export function readWalkForwardBacktest(): Promise<WalkForwardRow[]> {
+  if (!usesPostgres()) return Promise.resolve([]);
+  return pgReadWalkForwardBacktest();
 }
