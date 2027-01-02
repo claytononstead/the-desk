@@ -466,8 +466,8 @@ function FlagList({
             </p>
           ) : null}
           <BoardList strategy="most-likely" title="Most likely" hint="Highest model percent. A 65% ticket is taken over a 90% ticket only when its price makes the expected return higher." rows={stamp("Most likely", likely)} settled={settled} nflBook={nflBook} paper={paper} empty={waiting ? "checking" : "NO PLAYS TODAY."} />
-          <BoardList strategy="best-value" title="Best Value" hint="Highest return against the vig-free price. Its own $1,000, even when the selection matches another list." rows={stamp("Best Value", priced)} settled={settled} nflBook={nflBook} paper={paper} empty={waiting ? "checking" : "NO PLAYS TODAY."} />
-          <BoardList strategy="best-overall" title="Best overall" hint="Strong chance and a positive disagreement. Its own $1,000." rows={stamp("Best overall", overall)} settled={settled} nflBook={nflBook} paper={paper} empty={waiting ? "checking" : "NO PLAYS TODAY."} />
+          <BoardList strategy="best-value" title="Best Value" hint="Highest return against the vig-free price. Shares the portfolio-wide exposure cap with the other lists." rows={stamp("Best Value", priced)} settled={settled} nflBook={nflBook} paper={paper} empty={waiting ? "checking" : "NO PLAYS TODAY."} />
+          <BoardList strategy="best-overall" title="Best overall" hint="Strong chance and a positive disagreement. Shares the portfolio-wide exposure cap." rows={stamp("Best overall", overall)} settled={settled} nflBook={nflBook} paper={paper} empty={waiting ? "checking" : "NO PLAYS TODAY."} />
           <section className="rounded-lg border border-ink bg-surface p-3">
             <p className="text-[11px] uppercase tracking-widest text-ink">85–90%</p>
             <p className="text-[11px] text-muted">Different bets. Shown because the model is in this band. Staked only when this price makes the expected return higher.</p>
@@ -633,7 +633,7 @@ function BoardList({
               game={`${row.game.awayAbbr}@${row.game.homeAbbr}`}
               title={row.flag.title}
               note={[
-                same ? `Same selection as ${same}. This book still stakes its own $1,000.` : "",
+                same ? `Same selection as ${same}. The portfolio will not duplicate the same game and market.` : "",
                 ticket ? `Paper $${ticket.stake % 1 === 0 ? ticket.stake.toFixed(0) : ticket.stake.toFixed(2)} on this book.` : "",
                 `Model ${Math.round(row.flag.model * 100)}%`,
                 `Market ${Math.round(row.flag.market * 100)}% is DraftKings, both sides, vig removed`,
