@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { jobStaleMs } from "@/lib/worker/health";
-import { bankrollOf, readBook } from "@/lib/worker/store";
+import { bankrollOf, readBook, readPredictionPerformance, usesPostgres } from "@/lib/worker/store";
 
 export type Pulse = {
   alive: boolean;
@@ -38,4 +38,9 @@ export const loadPulse = createServerFn({ method: "POST" }).handler(async (): Pr
     scanOk: Boolean(scan?.at),
     note: health?.note || settle?.note || `${open.length} open tickets. Bankroll $${bankrollOf(book.tickets)}.`,
   };
+});
+
+export const loadPredictionPerformance = createServerFn({ method: "POST" }).handler(async () => {
+  if (!usesPostgres()) return [];
+  return readPredictionPerformance();
 });
