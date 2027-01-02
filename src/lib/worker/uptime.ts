@@ -1,3 +1,4 @@
+
 import pg from "pg";
 
 export type JobRun = {
@@ -29,12 +30,18 @@ export type UptimeReport = {
   scan: { h24: WorkerWindow; d7: WorkerWindow };
   settle: { h24: WorkerWindow; d7: WorkerWindow };
   health: { h24: WorkerWindow; d7: WorkerWindow };
+  refresh: { h24: WorkerWindow; d7: WorkerWindow };
   history: JobRun[];
 };
 
 export function jobIntervalMs(): number {
   const raw = Number(process.env.JOB_INTERVAL_MS);
   return Number.isFinite(raw) && raw > 0 ? raw : 2 * 60 * 60 * 1000;
+}
+
+export function refreshIntervalMs(): number {
+  const raw = Number(process.env.SPORTS_REFRESH_INTERVAL_MS);
+  return Number.isFinite(raw) && raw > 0 ? raw : 6 * 60 * 60 * 1000;
 }
 
 function pool() {
@@ -44,7 +51,7 @@ function pool() {
 }
 
 export async function recordJobRun(input: {
-  name: "scan" | "settle" | "health";
+  name: "scan" | "settle" | "health" | "refresh";
   startedAt: Date;
   ok: boolean;
   note: string;
@@ -52,11 +59,18 @@ export async function recordJobRun(input: {
 }): Promise<void> {
   const db = pool();
   if (!db) return;
+
   try {
     await db.query(
       `insert into job_runs (name, started_at, finished_at, ok, note, error)
        values ($1, $2, now(), $3, $4, $5)`,
-      [input.name, input.startedAt.toISOString(), input.ok, input.note, input.error ?? null],
+      [
+        input.name,
+        input.startedAt.toISOString(),
+        input.ok,
+        input.note,
+        input.error ?? null,
+      ],
     );
   } finally {
     await db.end();
@@ -64,21 +78,36 @@ export async function recordJobRun(input: {
 }
 
 function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+  return value instanceof Date
+    ? value.toISOString()
+    : new Date(value).toISOString();
 }
 
-function windowStats(runs: JobRun[], windowMs: number, intervalMs: number, now: number): WorkerWindow {
+function windowStats(
+  runs: JobRun[],
+  windowMs: number,
+  intervalMs: number,
+  now: number,
+): WorkerWindow {
   const start = now - windowMs;
-  const rows = runs.filter((row) => new Date(row.finishedAt).getTime() >= start);
+  const rows = runs.filter(
+    (row) => new Date(row.finishedAt).getTime() >= start,
+  );
   const successes = rows.filter((row) => row.ok).length;
   const failures = rows.length - successes;
   const expected = Math.max(1, Math.floor(windowMs / intervalMs));
   const gaps: WorkerWindow["gaps"] = [];
-  const ordered = [...rows].sort((a, b) => new Date(a.finishedAt).getTime() - new Date(b.finishedAt).getTime());
+  const ordered = [...rows].sort(
+    (a, b) =>
+      new Date(a.finishedAt).getTime() -
+      new Date(b.finishedAt).getTime(),
+  );
+
   for (let i = 1; i < ordered.length; i += 1) {
     const prev = new Date(ordered[i - 1].finishedAt).getTime();
     const next = new Date(ordered[i].finishedAt).getTime();
     const delta = next - prev;
+
     if (delta > intervalMs * 1.5) {
       gaps.push({
         after: ordered[i - 1].finishedAt,
@@ -87,7 +116,9 @@ function windowStats(runs: JobRun[], windowMs: number, intervalMs: number, now: 
       });
     }
   }
+
   const last = ordered[ordered.length - 1] ?? runs[0] ?? null;
+
   if (last) {
     const since = now - new Date(last.finishedAt).getTime();
     if (since > intervalMs * 1.5) {
@@ -104,11 +135,14 @@ function windowStats(runs: JobRun[], windowMs: number, intervalMs: number, now: 
       hours: Math.round((windowMs / 3_600_000) * 10) / 10,
     });
   }
+
   return {
     runs: rows.length,
     successes,
     failures,
-    successRate: rows.length ? Math.round((successes / rows.length) * 1000) / 10 : null,
+    successRate: rows.length
+      ? Math.round((successes / rows.length) * 1000) / 10
+      : null,
     expected,
     missed: Math.max(0, expected - rows.length),
     gaps,
@@ -121,9 +155,10 @@ function windowStats(runs: JobRun[], windowMs: number, intervalMs: number, now: 
 export async function loadUptimeReport(): Promise<UptimeReport> {
   const now = Date.now();
   const intervalMs = jobIntervalMs();
-  const empty: JobRun[] = [];
+  const refreshMs = refreshIntervalMs();
   const db = pool();
-  let history = empty;
+  let history: JobRun[] = [];
+
   if (db) {
     try {
       const result = await db.query<{
@@ -141,6 +176,7 @@ export async function loadUptimeReport(): Promise<UptimeReport> {
          order by finished_at desc
          limit 400`,
       );
+
       history = result.rows.map((row) => ({
         id: Number(row.id),
         name: row.name,
@@ -154,22 +190,22 @@ export async function loadUptimeReport(): Promise<UptimeReport> {
       await db.end();
     }
   }
-  const of = (name: string) => history.filter((row) => row.name === name);
+
+  const of = (name: string) =>
+    history.filter((row) => row.name === name);
+
+  const windows = (name: string, interval: number) => ({
+    h24: windowStats(of(name), 24 * 60 * 60 * 1000, interval, now),
+    d7: windowStats(of(name), 7 * 24 * 60 * 60 * 1000, interval, now),
+  });
+
   return {
     generatedAt: new Date(now).toISOString(),
     intervalMs,
-    scan: {
-      h24: windowStats(of("scan"), 24 * 60 * 60 * 1000, intervalMs, now),
-      d7: windowStats(of("scan"), 7 * 24 * 60 * 60 * 1000, intervalMs, now),
-    },
-    settle: {
-      h24: windowStats(of("settle"), 24 * 60 * 60 * 1000, intervalMs, now),
-      d7: windowStats(of("settle"), 7 * 24 * 60 * 60 * 1000, intervalMs, now),
-    },
-    health: {
-      h24: windowStats(of("health"), 24 * 60 * 60 * 1000, intervalMs, now),
-      d7: windowStats(of("health"), 7 * 24 * 60 * 60 * 1000, intervalMs, now),
-    },
+    scan: windows("scan", intervalMs),
+    settle: windows("settle", intervalMs),
+    health: windows("health", intervalMs),
+    refresh: windows("refresh", refreshMs),
     history: history.slice(0, 40),
   };
 }
@@ -177,7 +213,19 @@ export async function loadUptimeReport(): Promise<UptimeReport> {
 export function uptimeNote(report: UptimeReport): string {
   const scan = report.scan.h24;
   const settle = report.settle.h24;
-  const scanRate = scan.successRate == null ? "n/a" : `${scan.successRate}%`;
-  const settleRate = settle.successRate == null ? "n/a" : `${settle.successRate}%`;
-  return `Scan last ${scan.lastRunAt ?? "never"} · 24h ${scan.runs}/${scan.expected} runs · ${scanRate} ok · ${scan.missed} missed. Settlement last ${settle.lastRunAt ?? "never"} · 24h ${settle.runs}/${settle.expected} runs · ${settleRate} ok · ${settle.missed} missed.`;
+  const refresh = report.refresh.h24;
+
+  const rate = (value: number | null) =>
+    value == null ? "n/a" : `${value}%`;
+
+  return (
+    `Scan last ${scan.lastRunAt ?? "never"} · ` +
+    `24h ${scan.runs}/${scan.expected} runs · ${rate(scan.successRate)} ok · ` +
+    `${scan.missed} missed. ` +
+    `Settlement last ${settle.lastRunAt ?? "never"} · ` +
+    `24h ${settle.runs}/${settle.expected} runs · ${rate(settle.successRate)} ok · ` +
+    `${settle.missed} missed. ` +
+    `Sports refresh last ${refresh.lastRunAt ?? "never"} · ` +
+    `24h ${refresh.runs}/${refresh.expected} runs · ${rate(refresh.successRate)} ok.`
+  );
 }
