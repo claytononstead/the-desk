@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { jobStaleMs } from "@/lib/worker/health";
-import { bankrollOf, readBook, readPredictionPerformance, usesPostgres } from "@/lib/worker/store";
+import { bankrollOf, readBook, readPredictionPerformance, savePrediction, usesPostgres, type PredictionRecord } from "@/lib/worker/store";
 
 export type Pulse = {
   alive: boolean;
@@ -44,3 +44,45 @@ export const loadPredictionPerformance = createServerFn({ method: "POST" }).hand
   if (!usesPostgres()) return [];
   return readPredictionPerformance();
 });
+
+export const recordPredictionHistory = createServerFn({ method: "POST" })
+  .validator((input: unknown) => {
+    const rows = (input as { rows?: unknown[] } | null)?.rows ?? [];
+    if (!Array.isArray(rows)) throw new Error("Prediction rows must be an array.");
+    return {
+      rows: rows.slice(0, 100).map((value) => {
+        const row = value as Partial<PredictionRecord>;
+        const allowedSport = ["nba", "nfl", "nhl", "cbb"].includes(String(row.sport));
+        const allowedMarket = ["moneyline", "spread", "total"].includes(String(row.market));
+        const allowedSide = ["home", "away", "over", "under"].includes(String(row.side));
+        if (!row.id || !row.eventId || !allowedSport || !allowedMarket || !allowedSide) {
+          throw new Error("Prediction row has an invalid event, sport, market, or side.");
+        }
+        return {
+          id: String(row.id).slice(0, 240),
+          eventId: String(row.eventId).slice(0, 120),
+          sport: String(row.sport),
+          game: String(row.game ?? "").slice(0, 240),
+          market: String(row.market),
+          side: String(row.side),
+          line: typeof row.line === "number" && Number.isFinite(row.line) ? row.line : null,
+          title: String(row.title ?? "").slice(0, 400),
+          modelProbability: Number(row.modelProbability),
+          marketPrice: Number(row.marketPrice),
+          recommended: row.recommended === true,
+          eventStart: String(row.eventStart ?? ""),
+          awayTeam: String(row.awayTeam ?? "").slice(0, 120),
+          homeTeam: String(row.homeTeam ?? "").slice(0, 120),
+        } satisfies PredictionRecord;
+      }),
+    };
+  })
+  .handler(async ({ data }) => {
+    if (!usesPostgres()) return { saved: 0, enabled: false };
+    let saved = 0;
+    for (const row of data.rows) {
+      const result = await savePrediction(row);
+      if (result === "saved") saved += 1;
+    }
+    return { saved, enabled: true };
+  });
