@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { bestBySport, topOverall, type RankInput } from "./best.ts";
 import { calibrate } from "./calibrate.ts";
 import { devigPair, impliedAmerican, toDecimal } from "./price.ts";
+import { stableHash } from "../sim/rng.ts";
 
 function rankInput(overrides: Partial<RankInput> = {}): RankInput {
   return {
@@ -72,4 +73,12 @@ test("best-bet ranking excludes passes and ranks eligible value by EV times reli
   const ranked = topOverall(rows, 3);
   assert.deepEqual(ranked.map((row) => row.id), ["strong", "weak"]);
   assert.equal(bestBySport(rows).find((row) => row.sport === "nba")?.bet?.id, "strong");
+});
+
+
+test("simulation seeds are stable and distinguish different player/stat identifiers", () => {
+  assert.equal(stableHash("game:Player A:PTS"), stableHash("game:Player A:PTS"));
+  assert.notEqual(stableHash("game:Player A:PTS"), stableHash("game:PTS:Player A"));
+  assert.notEqual(stableHash("game:Player A:PTS"), stableHash("game:Player B:PTS"));
+  assert.ok(stableHash("game:Player A:PTS") >= 0);
 });
