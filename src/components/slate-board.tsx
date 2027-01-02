@@ -1315,32 +1315,7 @@ function toSide(
     ),
   };
 }
-  const abbr = which === "home" ? game.homeAbbr : game.awayAbbr;
-  const label = which === "home" ? game.home : game.away;
-  if (game.sport === "nba") {
-    const team = NBA_TEAMS.find((row) => row.id === abbr);
-    if (!team) return null;
-    return {
-      id: team.id,
-      label: `${team.city} ${team.name}`,
-      ortg: team.ortg,
-      drtg: team.drtg,
-      pace: team.pace,
-      offEpa: 0,
-      defEpa: 0,
-      players: team.players.map((player) =>
-        blankPlayer({
-          name: player.name,
-          pos: player.pos,
-          ppg: player.ppg,
-          rpg: player.rpg,
-          apg: player.apg,
-          off: player.off,
-          def: player.def,
-        }),
-      ),
-    };
-  }
+ 
   const team = NFL_TEAMS.find((row) => row.id === abbr);
   if (!team) return null;
   return {
