@@ -81,9 +81,16 @@ export function Performance() {
           if (seen.has(bet.id)) continue;
           const game = finals.find((row) => `${row.awayAbbr} @ ${row.homeAbbr}` === bet.game);
           if (!game) continue;
-          const hit = gradeContract(bet, Number(game.awayScore), Number(game.homeScore));
-          if (hit == null) continue;
-          done.push({ id: bet.id, game: bet.game, title: bet.title, contract: bet.contract, hit });
+          const result = gradeContract(bet, Number(game.awayScore), Number(game.homeScore));
+          if (result == null) continue;
+          done.push({
+            id: bet.id,
+            game: bet.game,
+            title: bet.title,
+            contract: bet.contract,
+            hit: result === true,
+            ...(result === "push" ? { result } : {}),
+          });
           seen.add(bet.id);
         }
         localStorage.setItem("desk-graded-v1", JSON.stringify(done.slice(-200)));

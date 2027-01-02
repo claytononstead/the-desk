@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit",
     "check:auth": "node scripts/check-auth-invariant.mjs",
     "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts",
-    "test:desk": "tsx --test src/lib/worker/book.test.ts src/lib/worker/uptime.test.ts src/lib/desk/paper.test.ts src/lib/desk/model-quality.test.ts src/lib/slate/itf-history.test.ts src/lib/desk/nfl-prop-rank.test.ts src/lib/poly/sports.test.ts",
+    "test:desk": "tsx --test src/lib/worker/book.test.ts src/lib/worker/uptime.test.ts src/lib/desk/paper.test.ts src/lib/desk/model-quality.test.ts src/lib/desk/grade.test.ts src/lib/slate/model-adjustments.test.ts src/lib/sim/nhl.test.ts src/lib/slate/itf-history.test.ts src/lib/desk/nfl-prop-rank.test.ts src/lib/poly/sports.test.ts",
     "job:scan": "tsx scripts/run-job.ts scan",
     "job:settle": "tsx scripts/run-job.ts settle",
     "job:health": "tsx scripts/run-job.ts health",

@@ -6,6 +6,7 @@ import { calibration, type GradedBet } from "@/lib/desk/grade";
 import { explainMiss, type LockedCall } from "@/lib/desk/miss";
 import { loadCard, loadSlate, loadNbaPlayerStats } from "@/lib/slate/server";
 import type { PropMarket, PropPack, Slate, SlateGame } from "@/lib/slate/build";
+import { scoreShift, tipDay } from "@/lib/slate/model-adjustments";
 import { gameFlags, likelyProps, sideQuotes, type SideFlag } from "@/lib/slate/flags";
 import { confidentParlays, quarterKelly, sellTarget, storeParlay, waitNote, type ComboLeg } from "@/lib/slate/stake";
 import { NBA_TEAMS, NFL_TEAMS, nbaRatingsFresh, NBA_RATINGS_AS_OF } from "@/lib/sim/data";
@@ -1206,7 +1207,7 @@ function tune(side: SideInput | null, game: SlateGame, which: "home" | "away"): 
   const form = which === "home" ? game.homeForm : game.awayForm;
   const sport = game.sport;
   const record = formShift(form.last10);
-  const scored = scoreShift(form.recent);
+  const scored = scoreShift(sport, form.recent);
   const tired = fatigue(game.status, form.recent);
   const off = record * 0.4 + scored.off + tired.off;
   const def = scored.def + tired.def;
@@ -1231,21 +1232,6 @@ function formShift(last10: string): number {
   return Math.max(-3, Math.min(3, (wins / played - 0.5) * 8));
 }
 
-function scoreShift(recent: SlateGame["homeForm"]["recent"]): { off: number; def: number } {
-  const rows = recent.slice(0, 10).flatMap((game) => {
-    const match = game.score.match(/(\d+)\s*-\s*(\d+)/);
-    if (!match) return [];
-    return [{ pf: Number(match[1]), pa: Number(match[2]) }];
-  });
-  if (rows.length < 5) return { off: 0, def: 0 };
-  const pf = rows.reduce((sum, row) => sum + row.pf, 0) / rows.length;
-  const pa = rows.reduce((sum, row) => sum + row.pa, 0) / rows.length;
-  return {
-    off: Math.max(-3, Math.min(3, (pf - 114) * 0.25)),
-    def: Math.max(-3, Math.min(3, (pa - 114) * 0.25)),
-  };
-}
-
 function fatigue(status: string, recent: SlateGame["homeForm"]["recent"]): { off: number; def: number; pace: number } {
   const tip = tipDay(status);
   const dates = recent.map((game) => game.date).filter((day): day is string => Boolean(day));
@@ -1266,12 +1252,6 @@ function fatigue(status: string, recent: SlateGame["homeForm"]["recent"]): { off
   }
   if (recent.slice(0, 3).length === 3 && recent.slice(0, 3).every((game) => /@|at/i.test(game.place))) off -= 0.8;
   return { off, def, pace };
-}
-
-function tipDay(status: string): string | null {
-  const match = status.match(/(\d{1,2})\/(\d{1,2})/);
-  if (!match) return null;
-  return `2026-${match[1]!.padStart(2, "0")}-${match[2]!.padStart(2, "0")}`;
 }
 
 function dayGap(from: string, to: string): number {

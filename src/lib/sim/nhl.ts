@@ -76,14 +76,11 @@ export function simulateNhl(opts: {
     const awayXg = (away.ortg + home.drtg) / 2;
     let hs = poisson(rand, homeXg);
     let as = poisson(rand, awayXg);
-    let homeWon = hs > as;
     if (hs === as) {
-      homeWon = rand() < 0.53;
-      if (rand() < 0.5) {
-        if (homeWon) hs += 1;
-        else as += 1;
-      }
+      if (rand() < 0.53) hs += 1;
+      else as += 1;
     }
+    const homeWon = hs > as;
     homeScores[i] = hs;
     awayScores[i] = as;
     if (homeWon) homeWins += 1;
