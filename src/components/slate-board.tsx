@@ -9,7 +9,7 @@ import type { PropMarket, PropPack, Slate, SlateGame } from "@/lib/slate/build";
 import { scoreShift, tipDay } from "@/lib/slate/model-adjustments";
 import { gameFlags, likelyProps, sideQuotes, type SideFlag } from "@/lib/slate/flags";
 import { confidentParlays, quarterKelly, sellTarget, storeParlay, waitNote, type ComboLeg } from "@/lib/slate/stake";
-import { NBA_TEAMS, NFL_TEAMS, nbaRatingsFresh, NBA_RATINGS_AS_OF } from "@/lib/sim/data";
+import { NBA_TEAMS, NFL_TEAMS, nbaRatingsFresh, nflRatingsFresh, NBA_RATINGS_AS_OF, NFL_RATINGS_AS_OF } from "@/lib/sim/data";
 import type { PlayerInput, SideInput, SimResult } from "@/lib/sim/types";
 import { devigPair, formatAmerican, impliedAmerican, isHeavyFavorite, parseAmerican, toDecimal } from "@/lib/desk/price";
 import { simulateNba } from "@/lib/sim/nba";
@@ -319,6 +319,16 @@ useEffect(() => {
         {loading ? "Loading…" : slate ? "Reload" : "Load the slate"}
       </button>
       {error ? <p className="mt-3 text-sm text-rocco">{error}</p> : null}
+      {sport === "nba" && !nbaRatingsFresh() ? (
+        <p className="mt-3 rounded-lg border border-ada/30 px-3 py-2 text-xs text-ada">
+          NBA predictions are paused: team ratings are stale (as of {NBA_RATINGS_AS_OF}). No game recommendations will be generated until verified current ratings are available.
+        </p>
+      ) : null}
+      {sport === "nfl" && !nflRatingsFresh() ? (
+        <p className="mt-3 rounded-lg border border-ada/30 px-3 py-2 text-xs text-ada">
+          NFL predictions are paused: team ratings are stale (as of {NFL_RATINGS_AS_OF}). No game recommendations will be generated until verified current ratings are available.
+        </p>
+      ) : null}
       {slate ? (
         <>
           <p className="mt-3 text-xs text-muted">
@@ -942,6 +952,7 @@ function simulateGame(
 ): SimResult | null {
   if (game.state !== "pre") return null;
   if (game.sport === "nba" && !nbaRatingsFresh()) return null;
+  if (game.sport === "nfl" && !nflRatingsFresh()) return null;
 
   const home = tune(toSide(game, "home", nbaStats), game, "home");
   const away = tune(toSide(game, "away", nbaStats), game, "away");

@@ -1,4 +1,4 @@
-import { NBA_TEAMS, NFL_TEAMS } from "@/lib/sim/data";
+import { NBA_TEAMS, NFL_TEAMS, NBA_RATINGS_AS_OF, NFL_RATINGS_AS_OF, nbaRatingsFresh, nflRatingsFresh } from "@/lib/sim/data";
 import { simulateNba } from "@/lib/sim/nba";
 import { stableHash } from "@/lib/sim/rng";
 import { simulateNfl } from "@/lib/sim/nfl";
@@ -340,6 +340,14 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
       cbbNews = false;
       notes.push("College schedule did not verify.");
     }
+  }
+  if (!nbaRatingsFresh()) {
+    notes.push(`NBA recommendations paused: team ratings are stale (as of ${NBA_RATINGS_AS_OF}); a verified refresh is required.`);
+    nbaEvents = [];
+  }
+  if (!nflRatingsFresh()) {
+    notes.push(`NFL recommendations paused: team ratings are stale (as of ${NFL_RATINGS_AS_OF}); a verified refresh is required.`);
+    nflEvents = [];
   }
   const stamp = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(Date.now());
   for (const event of nbaEvents) {

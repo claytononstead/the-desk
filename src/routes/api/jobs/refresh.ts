@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/jobs/refresh")({
 
           const failed = result.sources.filter((source) => !source.ok);
           const note = result.sources
-            .map((source) => `${source.source}: ${source.ok ? `ok (${source.count})` : `failed (${source.error})`}`)
+            .map((source) => `${source.source}: ${source.ok ? `ok (${source.count})` : `failed (${source.error})`} · last good ${source.lastGoodAt ?? "none"}`)
             .join("; ");
 
           await recordJobRun({

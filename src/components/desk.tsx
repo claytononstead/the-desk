@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { DATA_AS_OF, NBA_TEAMS, NFL_TEAMS, nbaRatingsFresh } from "@/lib/sim/data";
+import { DATA_AS_OF, NBA_TEAMS, NFL_TEAMS, nbaRatingsFresh, nflRatingsFresh, NBA_RATINGS_AS_OF, NFL_RATINGS_AS_OF } from "@/lib/sim/data";
 import { simulateNba } from "@/lib/sim/nba";
 import { simulateNfl } from "@/lib/sim/nfl";
 import type {
@@ -147,7 +147,8 @@ export function Desk() {
   }, [awayId, sport]);
 
   const same = homeId !== "" && homeId === awayId;
-  const ready = Boolean(home && away && !same && (sport !== "nba" || nbaRatingsFresh()));
+  const ratingsFresh = sport === "nba" ? nbaRatingsFresh() : nflRatingsFresh();
+  const ready = Boolean(home && away && !same && ratingsFresh);
 
   function switchSport(next: Sport) {
     if (next === sport) return;
@@ -173,8 +174,9 @@ export function Desk() {
   }
 
   function run(nextSeed?: number) {
-    if (sport === "nba" && !nbaRatingsFresh()) {
-      setError("NBA ratings are stale. Refresh the team data before running this simulation.");
+    if (!ratingsFresh) {
+      const asOf = sport === "nba" ? NBA_RATINGS_AS_OF : NFL_RATINGS_AS_OF;
+      setError(`${sport.toUpperCase()} ratings are stale (as of ${asOf}). A verified team-rating refresh is required before running this simulation.`);
       return;
     }
     if (!home || !away || same) {

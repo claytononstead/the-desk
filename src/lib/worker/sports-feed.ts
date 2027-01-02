@@ -1,5 +1,6 @@
 
-import { saveFeedSnapshot } from "./feed-store";
+import { loadFeedSnapshot, saveFeedSnapshot } from "./feed-store";
+import { createConcurrencyLimiter, snapshotTimestamp, withSingleRetry } from "./feed-utils";
 
 type EspnTeam = {
   id: string;
@@ -57,36 +58,17 @@ const FEEDS = [
   },
 ];
 
-const RETRY_DELAYS_MS = [500, 1_500] as const;
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const limitEspnRequest = createConcurrencyLimiter(3);
 
 async function fetchJson(url: string): Promise<any> {
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
-    try {
-      const response = await fetch(url, {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(20000),
-      });
-
-      if (!response.ok) {
-        throw new Error(`ESPN returned ${response.status} for ${url}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      lastError = error;
-      if (attempt < RETRY_DELAYS_MS.length) {
-        await wait(RETRY_DELAYS_MS[attempt]);
-      }
-    }
-  }
-
-  throw lastError instanceof Error ? lastError : new Error("ESPN request failed");
+  return withSingleRetry(() => limitEspnRequest(async () => {
+    const response = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new Error(`ESPN returned ${response.status} for ${url}`);
+    return response.json();
+  }));
 }
 
 async function fetchRoster(
@@ -94,29 +76,14 @@ async function fetchRoster(
   team: EspnTeam,
   feed: (typeof FEEDS)[number],
 ): Promise<unknown[]> {
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
-    try {
-      const data = await fetchJson(url);
-      const roster = getAthletes(data);
-
-      if (roster.length < feed.minimumPlayers) {
-        throw new Error(
-          `${team.displayName ?? team.name ?? team.id} has only ${roster.length} roster entries`,
-        );
-      }
-
-      return roster;
-    } catch (error) {
-      lastError = error;
-      if (attempt < RETRY_DELAYS_MS.length) {
-        await wait(RETRY_DELAYS_MS[attempt]);
-      }
-    }
+  const data = await fetchJson(url);
+  const roster = getAthletes(data);
+  if (roster.length < feed.minimumPlayers) {
+    throw new Error(
+      `${team.displayName ?? team.name ?? team.id} has only ${roster.length} roster entries`,
+    );
   }
-
-  throw lastError instanceof Error ? lastError : new Error("ESPN roster request failed");
+  return roster;
 }
 
 function getTeams(data: any): EspnTeam[] {
@@ -321,6 +288,7 @@ export type FeedRefreshStatus = {
   ok: boolean;
   count: number;
   error: string | null;
+  lastGoodAt: string | null;
 };
 
 /** Refresh each source independently so one bad ESPN endpoint cannot discard successful feeds. */
@@ -328,7 +296,7 @@ export async function refreshSportsFeeds(): Promise<{
   nbaTeams: number;
   nflTeams: number;
   nbaPlayers: number;
-  refreshedAt: string;
+  refreshedAt: string | null;
   sources: FeedRefreshStatus[];
   ok: boolean;
 }> {
@@ -345,13 +313,13 @@ export async function refreshSportsFeeds(): Promise<{
     try {
       const result = await refresh();
       await save(result.payload);
-      sources.push({ source, ok: true, count: result.count, error: null });
+      sources.push({ source, ok: true, count: result.count, error: null, lastGoodAt: snapshotTimestamp(result.payload) });
     } catch (error) {
+      const previous = await loadFeedSnapshot<unknown>(source).catch(() => null);
       sources.push({
-        source,
-        ok: false,
-        count: 0,
+        source, ok: false, count: 0,
         error: error instanceof Error ? error.message : "Unknown feed error",
+        lastGoodAt: snapshotTimestamp(previous),
       });
     }
   };
@@ -378,7 +346,8 @@ export async function refreshSportsFeeds(): Promise<{
     nbaTeams,
     nflTeams,
     nbaPlayers,
-    refreshedAt: new Date().toISOString(),
+    refreshedAt: sources.filter((source) => source.ok && source.lastGoodAt)
+      .map((source) => source.lastGoodAt as string).sort().at(-1) ?? null,
     sources,
     ok: sources.every((source) => source.ok),
   };

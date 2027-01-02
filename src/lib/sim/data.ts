@@ -1,9 +1,24 @@
 import type { NbaPlayerPrior, NbaTeam, NflPlayerPrior, NflTeam } from "./types.ts";
 
 export const NBA_RATINGS_AS_OF = "2026-12-27";
-export function nbaRatingsFresh(now = Date.now(), maxAgeDays = 7): boolean {
-  const age = now - Date.parse(`${NBA_RATINGS_AS_OF}T00:00:00Z`);
-  return Number.isFinite(age) && age >= 0 && age <= maxAgeDays * 86_400_000;
+export const NFL_RATINGS_AS_OF = "2026-12-27";
+export const RATINGS_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** Strictly validate an ISO calendar date and reject stale or future rating snapshots. */
+export function ratingsFresh(asOf: string, now = Date.now(), maxAgeMs = RATINGS_MAX_AGE_MS): boolean {
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(asOf) || !Number.isFinite(now)) return false;
+  const [year, month, day] = asOf.split("-").map(Number);
+  const timestamp = Date.UTC(year, month - 1, day);
+  const date = new Date(timestamp);
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return false;
+  const age = now - timestamp;
+  return Number.isFinite(age) && age >= 0 && age <= maxAgeMs;
+}
+export function nbaRatingsFresh(now = Date.now(), maxAgeMs = RATINGS_MAX_AGE_MS): boolean {
+  return ratingsFresh(NBA_RATINGS_AS_OF, now, maxAgeMs);
+}
+export function nflRatingsFresh(now = Date.now(), maxAgeMs = RATINGS_MAX_AGE_MS): boolean {
+  return ratingsFresh(NFL_RATINGS_AS_OF, now, maxAgeMs);
 }
 
 function np(

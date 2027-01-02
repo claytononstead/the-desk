@@ -8,6 +8,7 @@ import { recentNflLog } from "@/lib/desk/nfl-prop-rank";
 import { gradeTennisCalls } from "./tennis-grade";
 import { nhlEdges } from "@/lib/desk/nhl-rank";
 import { saveFeedSnapshot } from "@/lib/worker/feed-store";
+import { isNbaPlayerStatsSnapshotFresh } from "./player-stats";
 
 export const loadLogs = createServerFn({ method: "POST" })
   .validator((data: unknown) => {
@@ -164,5 +165,6 @@ type NbaPlayerStatsSnapshot = {
 
 export const loadNbaPlayerStats = createServerFn({ method: "POST" })
   .handler(async () => {
-    return await loadFeedSnapshot<NbaPlayerStatsSnapshot>("nba-player-stats");
+    const snapshot = await loadFeedSnapshot<NbaPlayerStatsSnapshot>("nba-player-stats");
+    return isNbaPlayerStatsSnapshotFresh(snapshot) ? snapshot : null;
   });
