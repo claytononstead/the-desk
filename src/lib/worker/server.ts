@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { jobStaleMs } from "@/lib/worker/health";
-import { bankrollOf, readBook, readPredictionPerformance, savePrediction, usesPostgres } from "@/lib/worker/store";
+import { bankrollOf, readBook, readPredictionPerformance, readWalkForwardBacktest, savePrediction, usesPostgres } from "@/lib/worker/store";
 import type { PredictionRecord } from "@/lib/worker/store-pg";
 
 export type Pulse = {
@@ -46,6 +46,11 @@ export const loadPredictionPerformance = createServerFn({ method: "POST" }).hand
   return readPredictionPerformance();
 });
 
+export const loadPredictionBacktest = createServerFn({ method: "POST" }).handler(async () => {
+  if (!usesPostgres()) return [];
+  return readWalkForwardBacktest();
+});
+
 export const recordPredictionHistory = createServerFn({ method: "POST" })
   .validator((input: unknown) => {
     const rows = (input as { rows?: unknown[] } | null)?.rows ?? [];
@@ -69,6 +74,7 @@ export const recordPredictionHistory = createServerFn({ method: "POST" })
           line: typeof row.line === "number" && Number.isFinite(row.line) ? row.line : null,
           title: String(row.title ?? "").slice(0, 400),
           modelProbability: Number(row.modelProbability),
+          rawModelProbability: Number.isFinite(Number(row.rawModelProbability)) ? Number(row.rawModelProbability) : Number(row.modelProbability),
           marketPrice: Number(row.marketPrice),
           recommended: row.recommended === true,
           eventStart: String(row.eventStart ?? ""),
