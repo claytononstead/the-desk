@@ -450,6 +450,21 @@ if (openPlayers.length) {
           totalLine: totalQuote?.line ?? null,
         });
 
+  const affectedPlayers = [...away.players, ...home.players].filter((player) => player.availability !== "in");
+  let injuryImpactNote = "";
+  if (affectedPlayers.length) {
+    const healthyHome = { ...home, players: home.players.map((player) => ({ ...player, availability: "in" as const })) };
+    const healthyAway = { ...away, players: away.players.map((player) => ({ ...player, availability: "in" as const })) };
+    const healthySim = sport === "nba"
+      ? simulateNba({ home: healthyHome, away: healthyAway, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null })
+      : simulateNfl({ home: healthyHome, away: healthyAway, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null });
+    const adjustedWin = sim.homeWins / Math.max(1, sim.n - sim.ties);
+    const healthyWin = healthySim.homeWins / Math.max(1, healthySim.n - healthySim.ties);
+    const delta = (adjustedWin - healthyWin) * 100;
+    const names = affectedPlayers.map((player) => player.name + (player.availability === "out" ? " out" : " questionable")).join(", ");
+    injuryImpactNote = ` Model-only injury estimate: ${names}; ${home.label} win chance ${Math.round(healthyWin * 100)}% with all players available vs ${Math.round(adjustedWin * 100)}% with current tags (${delta >= 0 ? "+" : ""}${delta.toFixed(1)} percentage points). This is a counterfactual from the current player priors, not a validated on/off estimate.`;
+  }
+
   const base: Partial<Candidate> = {
     sport,
     hours,
@@ -483,7 +498,7 @@ if (openPlayers.length) {
   };
   const scoreLine =
     "Simulation projected " + home.label + " " + sim.meanHome.toFixed(1) +
-    " – " + away.label + " " + sim.meanAway.toFixed(1) + ".";
+    " – " + away.label + " " + sim.meanAway.toFixed(1) + "." + injuryImpactNote;
 
   if (spreadQuote && homeSpread != null) {
    await offerPair(
