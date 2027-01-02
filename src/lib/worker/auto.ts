@@ -69,6 +69,13 @@ function americanOf(node: unknown): number | null {
   return Number.isFinite(value) && Math.abs(value) >= 100 ? value : fromCurrent;
 }
 
+async function injuryReportClear(eventId: string): Promise<boolean> {
+  const summary = await getJson(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${eventId}`);
+  const injuries = summary?.injuries;
+  // An absent or incomplete report is not evidence that both teams are healthy.
+  if (!Array.isArray(injuries) || injuries.length < 2) return false;
+  return !/\b(out|doubtful|questionable|day[- ]to[- ]day)\b/i.test(JSON.stringify(injuries));
+}
 function dates(): string[] {
   const today = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
   return [0, 1, 2].map((add) => {
@@ -133,6 +140,7 @@ export async function runAutoBet(): Promise<AutoResult> {
         note = `${label} has a price, but the team is not on the card. No bet.`;
         continue;
       }
+      const injuriesClear = await injuryReportClear(id);
       const sim = simulateNba({ home: homeSide, away: awaySide, n: 400, seed: Number(id.slice(-6)) || 1, homeField: true, spread: null, totalLine: null });
       sims += 1;
       await rememberChecked(id);
@@ -160,7 +168,7 @@ export async function runAutoBet(): Promise<AutoResult> {
             title: choice.title + ` · ${label}`,
             modelProbability: choice.model,
             marketPrice: choice.fair,
-            recommended: ev >= 0.05 && ev <= 0.14 && gap >= 0.04,
+            recommended: injuriesClear && ev >= 0.05 && ev <= 0.14 && gap >= 0.04,
             eventStart,
             awayTeam: awayName,
             homeTeam: homeName,
@@ -169,12 +177,14 @@ export async function runAutoBet(): Promise<AutoResult> {
       }
       const play = choices
         .map((choice) => ({ ...choice, ev: choice.model * toDecimal(choice.american) - 1, gap: choice.model - choice.fair }))
-        .filter((choice) => choice.ev >= 0.05 && choice.ev <= 0.14 && choice.gap >= 0.04)
+        .filter((choice) => injuriesClear && choice.ev >= 0.05 && choice.ev <= 0.14 && choice.gap >= 0.04)
         .sort((a, b) => b.ev - a.ev)[0];
       seen.add(id);
       if (!play) {
         skipped += 1;
-        note = `${label} was priced and simulated. The return was not high enough. No bet.`;
+        note = injuriesClear
+          ? `${label} was priced and simulated. The return was not high enough. No bet.`
+          : `${label} was priced and simulated, but a complete clear injury report was not available. No bet.`;
         continue;
       }
       const stake = paperStake(bankrollOf(book.tickets), bookOpen(book.tickets, "best-value"), play.model, play.american);
