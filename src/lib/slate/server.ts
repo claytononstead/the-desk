@@ -28,10 +28,10 @@ export const loadSlate = createServerFn({ method: "POST" })
     if (sport !== "nba" && sport !== "nfl" && sport !== "nhl") {
       throw new Error("Missing sport");
     }
-    return { sport };
+    return { sport: sport as SlateSport };
   })
   .handler(async ({ data }) => {
-  const slate = await buildSlate(data.sport);
+    const slate = await buildSlate(data.sport);
   await saveFeedSnapshot("slate", slate);
   return slate;
 });
