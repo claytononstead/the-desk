@@ -148,7 +148,6 @@ export async function runAutoBet(): Promise<AutoResult> {
       const injuriesClear = await injuryReportClear(id);
       const sim = simulateNba({ home: homeSide, away: awaySide, n: 400, seed: Number(id.slice(-6)) || 1, homeField: true, spread: null, totalLine: null });
       sims += 1;
-      await rememberChecked(id);
       const homeFair = devigPair(homeAmerican, awayAmerican).fairA;
       const awayFair = 1 - homeFair;
       const choices = [
@@ -180,6 +179,14 @@ export async function runAutoBet(): Promise<AutoResult> {
           });
         }
       }
+      // Mark the event checked only after immutable history writes succeed.
+      // A database failure must leave the event eligible for the next scan.
+      if (usesPostgres() && !Number.isFinite(Date.parse(eventStart))) {
+        skipped += 1;
+        note = `${label} has no valid event start time. No prediction or bet was recorded.`;
+        continue;
+      }
+      await rememberChecked(id);
       const play = choices
         .map((choice) => ({ ...choice, ev: choice.model * toDecimal(choice.american) - 1, gap: choice.model - choice.fair }))
         .filter((choice) => injuriesClear && choice.ev >= 0.05 && choice.ev <= 0.14 && choice.gap >= 0.04)
