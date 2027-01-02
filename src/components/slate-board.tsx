@@ -14,6 +14,7 @@ import { devigPair, formatAmerican, impliedAmerican, isHeavyFavorite, parseAmeri
 import { simulateNba } from "@/lib/sim/nba";
 import { simulateNfl } from "@/lib/sim/nfl";
 import { simulateNhl } from "@/lib/sim/nhl";
+import { recordPredictionHistory } from "@/lib/worker/server";
 
 function priced(game: SlateGame): boolean {
   return Boolean(game.mlHome || game.mlAway || game.spreadHome || game.total);
@@ -177,6 +178,29 @@ useEffect(() => {
     }
     return { edges, hits, favorites, quotes };
   }, [slate, sims, packs]);
+
+  useEffect(() => {
+    if (!slate || picks.quotes.length === 0) return;
+    const rows = picks.quotes.flatMap(({ game, flag }) => {
+      const key = flag.key;
+      const market = key.startsWith("ml-") ? "moneyline" : key.startsWith("spread-") ? "spread" : key.startsWith("total-") ? "total" : null;
+      const side = key.endsWith("home") ? "home" : key.endsWith("away") ? "away" : key.endsWith("over") ? "over" : key.endsWith("under") ? "under" : null;
+      const rawLine = market === "spread" ? Number(game.spreadHome) * (side === "away" ? -1 : 1) : market === "total" ? Number(game.total) : null;
+      if (!market || !side || !game.eventStart || !Number.isFinite(Date.parse(game.eventStart))) return [];
+      if (market !== "moneyline" && !Number.isFinite(rawLine)) return [];
+      return [{
+        id: game.sport + ":" + game.id + ":" + key,
+        eventId: game.id,
+        sport: game.sport,
+        game: game.awayAbbr + " @ " + game.homeAbbr,
+        market, side, line: rawLine, title: flag.title,
+        modelProbability: flag.model, marketPrice: flag.market,
+        recommended: flag.favorite && !flag.stale,
+        eventStart: game.eventStart, awayTeam: game.away, homeTeam: game.home,
+      }];
+    });
+    if (rows.length) void recordPredictionHistory({ data: { rows } }).catch(() => undefined);
+  }, [slate?.fetchedAt, picks]);
 
   useEffect(() => {
     if (!slate) return;
