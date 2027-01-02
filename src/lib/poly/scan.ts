@@ -105,6 +105,9 @@ function keepQuote(market: Json): Quote | null {
   const ask = num(market.bestAsk);
   const bid = num(market.bestBid);
   if (!outcomes.length || ask == null || bid == null) return null;
+  // Reject malformed, crossed, or effectively unpriced books. A quote with
+  // no real spread cannot support a defensible edge calculation.
+  if (!(bid >= 0 && ask > bid && ask < 1)) return null;
   return { type, line: num(market.line), question: String(market.question ?? ""), outcomes, ask, bid };
 }
 
@@ -587,6 +590,7 @@ const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:$
       title,
       modelProbability: model,
       marketPrice: ask,
+      marketBid: bid,
       recommended: Boolean(confidentPlay(candidate)),
       eventStart: event.start,
       awayTeam: event.awayName,
