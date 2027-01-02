@@ -6,6 +6,22 @@ import type { PropPack, SlateGame } from "@/lib/slate/build";
 
 export const PROP_SIMULATIONS = 10_000;
 
+/**
+ * Shrink a short recent per-minute sample toward the season baseline.
+ * Recent evidence gains weight as the sample grows, capped to avoid
+ * letting a short hot/cold streak completely replace the season signal.
+ */
+export function blendPerMinuteRate(
+  seasonRate: number,
+  recentRate: number,
+  recentGames: number,
+): number {
+  if (!Number.isFinite(seasonRate) || seasonRate < 0) return 0;
+  if (!Number.isFinite(recentRate) || recentRate < 0 || recentGames <= 0) return seasonRate;
+  const recentWeight = Math.min(0.7, recentGames / (recentGames + 8));
+  return seasonRate * (1 - recentWeight) + recentRate * recentWeight;
+}
+
 export type PropPick = {
   id: string;
   title: string;
@@ -157,7 +173,7 @@ const recentRate =
   weighted.minutes > 0 ? weighted.total / weighted.minutes : base / role.minutes;
 
 const seasonRate = base / role.minutes;
-const perMinute = 0.30 * seasonRate + 0.70 * recentRate;
+const perMinute = blendPerMinuteRate(seasonRate, recentRate, history.length);
 
 const blowout = blowoutChance(teamWin);
 const foulCut = prior.ppg >= 22 ? 6 : 4;
