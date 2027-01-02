@@ -117,8 +117,10 @@ function readEvent(raw: Json, sport: SportId, day: string): EventCard | null {
   const slug = String(raw.slug ?? "");
   if (!slug.includes(day)) return null;
   const teams = Array.isArray(raw.teams) ? (raw.teams as Json[]) : [];
-  const away = teams.find((team) => team.ordering === "away") ?? teams[0];
-  const home = teams.find((team) => team.ordering === "home") ?? teams[1];
+ const away = teams.find((team) => team.ordering === "away");
+const home = teams.find((team) => team.ordering === "home");
+
+if (!away || !home) return null;
   const quotes = (Array.isArray(raw.markets) ? (raw.markets as Json[]) : []).map(keepQuote).filter((row): row is Quote => row != null);
   const start = String(raw.startTime ?? raw.endDate ?? "");
   if (hoursUntil(start) != null && hoursUntil(start)! < -0.2) return null;
@@ -391,7 +393,7 @@ if (openPlayers.length) {
   const homeSpread = homeLine(spreadQuote, event);
   const sim =
     sport === "nba"
-      ? simulateNba({ home, away, n: 10000 , seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null })
+      ? ? simulateNba({ home, away, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null })
       : simulateNfl({ home, away, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null });
   const n = sim.n;
   const awayWin = sim.awayWins / n;
@@ -567,6 +569,25 @@ function loseLine(side: { name: string; kind: string; line?: number | null }, ev
 }
 
 function sideOf(name: string, event: EventCard): "home" | "away" | null {
+  const normalize = (value: string) =>
+    value.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  const key = normalize(name);
+  const homeNames = [event.homeAbbr, event.homeName, event.homeAbbr === "LAC" ? "Clippers" : ""];
+  const awayNames = [event.awayAbbr, event.awayName, event.awayAbbr === "LAC" ? "Clippers" : ""];
+
+  const matches = (names: string[]) =>
+    names.some((value) => {
+      const candidate = normalize(value);
+      return candidate.length > 2 && (key === candidate || key.includes(candidate) || candidate.includes(key));
+    });
+
+  const homeMatch = matches(homeNames);
+  const awayMatch = matches(awayNames);
+
+  if (homeMatch === awayMatch) return null;
+  return homeMatch ? "home" : "away";
+}
   const key = name.toLowerCase();
   const hit = (abbr: string, label: string) => {
     const full = label.toLowerCase();
