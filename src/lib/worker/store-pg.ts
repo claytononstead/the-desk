@@ -215,8 +215,23 @@ export type PredictionRecord = {
 export async function pgSavePrediction(
   row: PredictionRecord,
 ): Promise<"saved" | "settled"> {
+  if (!row.id || !row.eventId || !row.sport || !row.market || !row.side) {
+    throw new Error("Prediction history requires an id, event, sport, market, and side.");
+  }
+  if (!Number.isFinite(row.modelProbability) || row.modelProbability < 0 || row.modelProbability > 1) {
+    throw new Error("Prediction model probability must be between 0 and 1.");
+  }
+  if (!Number.isFinite(row.marketPrice) || row.marketPrice < 0 || row.marketPrice > 1) {
+    throw new Error("Prediction market probability must be between 0 and 1.");
+  }
+  if (!Number.isFinite(Date.parse(row.eventStart))) {
+    throw new Error("Prediction event start must be a valid date.");
+  }
+
   const db = pool();
 
+  // A prediction is an immutable point-in-time record. Re-scans must not
+  // rewrite the original market price or model probability after the fact.
   const result = await db.query(
     `INSERT INTO prediction_history (
       id, event_id, sport, game, market, side, line, title,
@@ -224,9 +239,7 @@ export async function pgSavePrediction(
       event_start, away_team, home_team
     )
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-    ON CONFLICT (id) DO UPDATE SET
-      market_price = EXCLUDED.market_price
-    WHERE prediction_history.result IS NULL
+    ON CONFLICT DO NOTHING
     RETURNING id`,
     [
       row.id,
