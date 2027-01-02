@@ -67,17 +67,20 @@ function getTeams(data: any): EspnTeam[] {
 }
 
 function getAthletes(data: any): unknown[] {
-  if (Array.isArray(data?.athletes)) {
-    return data.athletes;
+  if (!Array.isArray(data?.athletes)) {
+    throw new Error("ESPN roster has an unexpected format");
   }
 
-  if (Array.isArray(data?.athletes?.items)) {
-    return data.athletes.items;
+  const players = data.athletes.flatMap((group: any) =>
+    Array.isArray(group?.items) ? group.items : []
+  );
+
+  if (players.length === 0) {
+    throw new Error("ESPN roster contains no players");
   }
 
-  throw new Error("ESPN roster has an unexpected format");
+  return players;
 }
-
 async function refreshLeague(
   feed: (typeof FEEDS)[number],
 ): Promise<RosterSnapshot> {
