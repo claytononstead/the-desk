@@ -4,6 +4,7 @@ import type { MissNote } from "@/lib/desk/miss";
 import { FOOTBALL_MARKETS, splitScore, summarizeSplits, type SplitScore } from "@/lib/desk/split";
 import { gradeParlay, type GradedParlay, type StoredParlay } from "@/lib/slate/stake";
 import { loadBoxes, loadSlate } from "@/lib/slate/server";
+import { loadPredictionPerformance } from "@/lib/worker/server";
 
 type Row = {
   id: string;
@@ -27,6 +28,8 @@ function unitProfit(american: number, hit: boolean): number {
   return hit ? decimal - 1 : -1;
 }
 
+type HistoricalPerformance = { sport: string; market: string; recommended: boolean; settled: number; hits: number; misses: number; pushes: number; hitRate: number | null; averageModelProbability: number | null; brierScore: number | null; };
+
 export function Performance() {
   const [rows, setRows] = useState<Row[]>([]);
   const [graded, setGraded] = useState<GradedBet[]>([]);
@@ -37,7 +40,15 @@ export function Performance() {
   const [parlayRows, setParlayRows] = useState<GradedParlay[]>([]);
   const [parlayOpen, setParlayOpen] = useState(0);
   const [checking, setChecking] = useState(false);
+  const [historical, setHistorical] = useState<HistoricalPerformance[]>([]);
 
+  useEffect(() => {
+    let stop = false;
+    void loadPredictionPerformance()
+      .then((data) => { if (!stop) setHistorical(data as HistoricalPerformance[]); })
+      .catch(() => { if (!stop) setHistorical([]); });
+    return () => { stop = true; };
+  }, []);
   useEffect(() => {
     const load = () => setRows(readRows());
     load();
@@ -189,7 +200,29 @@ if (!box) {
 
   return (
     <section className="mt-4">
-      <h2 className="font-mono text-xs uppercase tracking-widest text-ink">Two scores</h2>
+      <h2 className="font-mono text-xs uppercase tracking-widest text-ink">Permanent prediction history</h2>
+      <p className="mt-1 text-sm text-muted">
+        Database-logged NBA moneyline predictions, including passes. Results are grouped by sport, market, and recommendation status. Pushes are excluded from hit rate and Brier score.
+      </p>
+      {historical.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">No settled database predictions yet. New eligible NBA games are recorded as the paper worker scans them when PostgreSQL is connected.</p>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2">
+          {historical.map((row) => (
+            <div key={`${row.sport}:${row.market}:${row.recommended}`} className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink">
+              <div className="flex items-center justify-between gap-2">
+                <span>{row.sport.toUpperCase()} · {row.market} · {row.recommended ? "Recommended" : "Pass"}</span>
+                <span className="font-mono tabular-nums">{row.settled} settled</span>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                {row.hits} hits · {row.misses} misses · {row.pushes} pushes · hit rate {row.hitRate == null ? "—" : `${(row.hitRate * 100).toFixed(1)}%`} · model avg {row.averageModelProbability == null ? "—" : `${(row.averageModelProbability * 100).toFixed(1)}%`} · Brier {row.brierScore == null ? "—" : row.brierScore.toFixed(3)}
+              </p>
+              {row.settled < 30 ? <p className="mt-1 text-xs text-muted">Small sample: do not treat this as proof of an edge.</p> : null}
+            </div>
+          ))}
+        </div>
+      )}
+      <h2 className="mt-6 font-mono text-xs uppercase tracking-widest text-ink">Two scores</h2>
       <p className="mt-1 text-sm text-muted">
         A projection can be right and still be a bad bet. {split.statN} settled props have a stored projection. {split.betN} were recommended at a price. Football markets that can be posted, and are skipped when they are not: {FOOTBALL_MARKETS.join(", ")}.
       </p>
