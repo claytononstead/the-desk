@@ -7,6 +7,13 @@ import type { SlateGame } from "@/lib/slate/build";
 import { loadCard, loadLogs, loadSlate } from "@/lib/slate/server";
 
 const WATCH = "desk-prop-watch-v1";
+function seedForGame(id: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < id.length; index += 1) {
+    hash = Math.imul(hash ^ id.charCodeAt(index), 16777619);
+  }
+  return hash >>> 0;
+}
 const CALLS = "desk-prop-calls-v1";
 
 type Watch = { id: string; price: string; title: string; dead: boolean };
@@ -124,7 +131,7 @@ if (!stop) setLogs(recentLogs);
       home,
       away,
       n: 500,
-      seed: 20261231,
+      seed: seedForGame(game.id),
       homeField: true,
       spread: game.spreadHome == null ? null : Number(game.spreadHome),
       totalLine: game.total == null ? null : Number(game.total),
