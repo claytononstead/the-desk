@@ -40,14 +40,18 @@ async function predictionFinalScore(
   const league =
     sport === "nfl"
       ? "football/nfl"
-      : sport === "college"
+      : sport === "cbb"
         ? "basketball/mens-college-basketball"
         : "basketball/nba";
 
-  const date = new Date(eventStart)
-    .toISOString()
-    .slice(0, 10)
-    .replaceAll("-", "");
+ const parts = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).formatToParts(new Date(eventStart));
+
+const date = `${parts.find((p) => p.type === "year")?.value}${parts.find((p) => p.type === "month")?.value}${parts.find((p) => p.type === "day")?.value}`;
 
   try {
     const response = await fetch(
@@ -122,6 +126,44 @@ async function predictionFinalScore(
 
   return null;
 }
+function gradePrediction(
+  prediction: Awaited<ReturnType<typeof readOpenPredictions>>[number],
+  score: { away: number; home: number },
+): "hit" | "miss" | "push" {
+  const { market, side, line } = prediction;
+  const { away, home } = score;
+
+  if (market === "moneyline") {
+    const won =
+      side === "home" ? home > away :
+      side === "away" ? away > home :
+      false;
+
+    return home === away ? "push" : won ? "hit" : "miss";
+  }
+
+  if (market === "spread" && line != null) {
+    const selectedScore = side === "home" ? home : away;
+    const otherScore = side === "home" ? away : home;
+    const margin = selectedScore + line - otherScore;
+
+    return margin === 0 ? "push" : margin > 0 ? "hit" : "miss";
+  }
+
+  if (market === "total" && line != null) {
+    const total = away + home;
+    if (total === line) return "push";
+
+    const won =
+      side === "over" ? total > line :
+      side === "under" ? total < line :
+      false;
+
+    return won ? "hit" : "miss";
+  }
+
+  throw new Error(`Cannot grade prediction ${prediction.id}: invalid market or line.`);
+}
 export async function runSettlement(): Promise<string> {
   const book = await readBook();
   const open = book.tickets.filter((ticket) => ticket.result == null);
@@ -137,6 +179,28 @@ export async function runSettlement(): Promise<string> {
     if (!graded.result || graded.profit == null) continue;
     const once = await settleTicket(ticket.id, graded.result, graded.profit);
     if (once === "settled") settled += 1;
+  }
+    const predictions = await readOpenPredictions();
+  let predictionsSettled = 0;
+  let predictionsWaiting = 0;
+
+  for (const prediction of predictions) {
+    const score = await predictionFinalScore(
+      prediction.sport,
+      prediction.eventStart,
+      prediction.awayTeam,
+      prediction.homeTeam,
+    );
+
+    if (!score) {
+      predictionsWaiting += 1;
+      continue;
+    }
+
+    const result = gradePrediction(prediction, score);
+    const once = await settlePrediction(prediction.id, result);
+
+    if (once === "settled") predictionsSettled += 1;
   }
   const after = await readBook();
   const note =
