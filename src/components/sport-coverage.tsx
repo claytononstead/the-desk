@@ -37,6 +37,7 @@ export function SportCoverage() {
         <span className="text-[11px] text-muted">{sports.length ? `${sports.length} sports found` : "Discovery"}</span>
       </div>
       <p className="mt-1 text-xs text-muted">{note}</p>
+      <p className="mt-1 text-xs text-muted">Live betting is disabled: the current scheduled worker is not a persistent score-and-order-book stream. Live prices must pass separate freshness and spread checks before this can change.</p>
       {sports.length ? (
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {sports.map((sport) => (
