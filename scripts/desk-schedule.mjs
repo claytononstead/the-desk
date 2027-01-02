@@ -16,3 +16,5 @@ setTimeout(() => void hit("/api/jobs/health"), 20000);
 setInterval(() => void hit("/api/jobs/settle"), 60_000);
 setInterval(() => void hit("/api/jobs/scan"), 60_000);
 setInterval(() => void hit("/api/jobs/health"), 60_000);
+setTimeout(() => void hit("/api/jobs/refresh"), 25000);
+setInterval(() => void hit("/api/jobs/refresh"), 6 * 60 * 60 * 1000);
