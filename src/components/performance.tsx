@@ -28,7 +28,8 @@ function unitProfit(american: number, hit: boolean): number {
   return hit ? decimal - 1 : -1;
 }
 
-type WalkForwardPerformance = { sport: string; market: string; samples: number; rawBrier: number | null; calibratedBrier: number | null; marketBrier: number | null; recommendedRoi: number | null; averageClvCents: number | null; calibrationSamples: number; };\ntype HistoricalPerformance = { sport: string; market: string; recommended: boolean; settled: number; hits: number; misses: number; pushes: number; hitRate: number | null; averageModelProbability: number | null; brierScore: number | null; averageClvCents: number | null; clvSamples: number; averagePolyReturn: number | null; polyReturnSamples: number; };
+type WalkForwardPerformance = { sport: string; market: string; samples: number; rawBrier: number | null; calibratedBrier: number | null; marketBrier: number | null; recommendedRoi: number | null; averageClvCents: number | null; calibrationSamples: number; };
+type HistoricalPerformance = { sport: string; market: string; recommended: boolean; settled: number; hits: number; misses: number; pushes: number; hitRate: number | null; averageModelProbability: number | null; brierScore: number | null; averageClvCents: number | null; clvSamples: number; averagePolyReturn: number | null; polyReturnSamples: number; };
 
 export function Performance() {
   const [rows, setRows] = useState<Row[]>([]);
