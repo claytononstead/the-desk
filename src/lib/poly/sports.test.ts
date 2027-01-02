@@ -39,7 +39,7 @@ test("live gate accepts only fresh, narrow, two-sided quotes", () => {
     bid: 0.45, ask: 0.48,
   }, now);
   assert.equal(good.eligible, true);
-  assert.equal(good.quoteMid, 0.465);
+  assert.ok(good.quoteMid != null && Math.abs(good.quoteMid - 0.465) < 1e-12);
   const wide = evaluateLiveGate({
     eventStatus: "live",
     scoreUpdatedAt: "2027-01-02T11:59:59Z",
