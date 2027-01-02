@@ -39,6 +39,12 @@ export function SlateBoard({ sport, mode = "analytics" }: { sport: "nba" | "nfl"
   const [nflBook, setNflBook] = useState<NflTrack[]>([]);
   const [callLog, setCallLog] = useState<LoggedCall[]>([]);
   const [board, setBoard] = useState<"best" | "all" | "picks" | "props" | "parlays">("best");
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   async function refresh() {
     setLoading(true);
@@ -160,6 +166,9 @@ useEffect(() => {
     return out;
   }, [slate, nbaStats]);
   const picks = useMemo(() => {
+    if (!slate || now - Date.parse(slate.fetchedAt) > 5 * 60_000) {
+      return { edges: [], hits: [], favorites: [], quotes: [] };
+    }
     const edges: { game: SlateGame; flag: SideFlag }[] = [];
     const hits: { game: SlateGame; flag: SideFlag }[] = [];
     const favorites: { game: SlateGame; flag: SideFlag }[] = [];
@@ -177,7 +186,7 @@ useEffect(() => {
       for (const flag of likelyProps(game, sim, pack)) hits.push({ game, flag });
     }
     return { edges, hits, favorites, quotes };
-  }, [slate, sims, packs]);
+  }, [slate, sims, packs, now]);
 
   useEffect(() => {
     if (!slate || picks.quotes.length === 0) return;
@@ -314,6 +323,7 @@ useEffect(() => {
           <p className="mt-3 text-xs text-muted">
             {slate.source} Checked {slate.fetchedAt.replace("T", " ").slice(0, 16)} UTC.
           </p>
+          {now - Date.parse(slate.fetchedAt) > 5 * 60_000 ? <p className="mt-1 text-xs text-ada">Prices are older than five minutes. Picks are paused until you reload the slate.</p> : null}
           {slate.warnings.length > 0 ? (
             <p className="mt-1 text-xs text-ada">{slate.warnings.slice(0, 3).join(" · ")}</p>
           ) : null}
