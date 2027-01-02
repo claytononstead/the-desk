@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { gradeTennis, loadTennis } from "@/lib/slate/server";
 import type { TennisRow, TennisSlate } from "@/lib/slate/tennis";
+import { recordPredictionHistory } from "@/lib/worker/server";
 
 const KEY = "desk-tennis-v1";
 
@@ -65,6 +66,23 @@ export function TennisBoard() {
       .then(async (next) => {
         if (stop) return;
         setSlate(next);
+        const historyRows = next.rows.filter((row) => row.state === "pre" && row.ask != null && row.eventStart && Number.isFinite(Date.parse(row.eventStart))).map((row) => ({
+          id: "tennis:" + row.eventStart + ":" + row.player + "|" + row.opponent,
+          eventId: row.player + "|" + row.opponent,
+          sport: "tennis",
+          game: row.player + " vs " + row.opponent,
+          market: "moneyline",
+          side: row.pick === row.player ? "away" : "home",
+          line: null,
+          title: row.pick + " match winner vs " + (row.pick === row.player ? row.opponent : row.player),
+          modelProbability: row.pickModel,
+          marketPrice: row.ask as number,
+          recommended: row.bet,
+          eventStart: row.eventStart,
+          awayTeam: row.player,
+          homeTeam: row.opponent,
+        }));
+        if (historyRows.length) void recordPredictionHistory({ data: { rows: historyRows } }).catch(() => undefined);
         const book = read();
         for (const row of next.rows) {
           const id = `${row.player}|${row.opponent}`;
