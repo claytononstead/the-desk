@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { jobStaleMs } from "@/lib/worker/health";
-import { bankrollOf, readBook, readPredictionPerformance, savePrediction, usesPostgres, type PredictionRecord } from "@/lib/worker/store";
+import { bankrollOf, readBook, readPredictionPerformance, savePrediction, usesPostgres } from "@/lib/worker/store";
+import type { PredictionRecord } from "@/lib/worker/store-pg";
 
 export type Pulse = {
   alive: boolean;
