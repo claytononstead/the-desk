@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { PROP_SIMULATIONS, scanProps, type PropCall, type PropPick } from "@/lib/desk/prop-rank";
-import { buildNflPropPicks, type NflPropPick } from "@/lib/desk/nfl-prop-rank";
+import { buildNflPropPicks, type NflGameLog, type NflPropPick } from "@/lib/desk/nfl-prop-rank";
 import { NBA_TEAMS } from "@/lib/sim/data";
 import { simulateNba } from "@/lib/sim/nba";
 import type { PlayerInput, SideInput } from "@/lib/sim/types";
@@ -74,6 +74,55 @@ export function PropBoard() {
   useEffect(() => {
     let stop = false;
     void (async () => {
+      void (async () => {
+        try {
+          // NFL props use actual named-player game logs, not the generic role priors
+          // used by the team-level NFL game simulator.
+          try {
+            const nflSlate = await loadSlate({ data: { sport: "nfl" } });
+            const nflGames = nflSlate.games.filter((game) => game.state === "pre");
+            const nflCards = await Promise.all(nflGames.map(async (game) => {
+              try {
+                const card = await loadCard({
+                  data: {
+                    sport: "nfl",
+                    eventId: game.id,
+                    homeId: game.homeId,
+                    awayId: game.awayId,
+                    homeAbbr: game.homeAbbr,
+                    awayAbbr: game.awayAbbr,
+                  },
+                });
+                return { game, card };
+              } catch {
+                return null;
+              }
+            }));
+            const nflIds = [...new Set(
+              nflCards.filter((item) => item !== null)
+                .flatMap((item) => item.card.pack.markets.flatMap((market) => market.players.map((player) => player.id)))
+                .filter(Boolean),
+            )].slice(0, 60);
+            const nflLogs: Record<string, NflGameLog[]> = nflIds.length ? await loadNflLogs({ data: { ids: nflIds } }).catch(() => ({})) : {};
+            const nflRanked: NflPropPick[] = [];
+            for (const item of nflCards) {
+              if (!item) continue;
+              nflRanked.push(...buildNflPropPicks(item.game.id, item.card.pack.markets, nflLogs));
+            }
+            nflRanked.sort((a, b) => b.edge - a.edge);
+            if (!stop) {
+              setNflPicks(nflRanked.slice(0, 5));
+              setNflNote(nflRanked.length ? "" : "No NFL prop cleared the game-log sample, two-sided price, market-edge, and expected-value filters. Missing or ambiguous player logs remain passes.");
+            }
+          } catch {
+            if (!stop) setNflNote("NFL prop data did not load. No NFL props were recommended.");
+          }
+  
+        } catch {
+          if (!stop) setNflNote("NFL prop data did not load. No NFL props were recommended.");
+        }
+      })();
+
       try {
         const slate = await loadSlate({ data: { sport: "nba" } });
         const games = slate.games.filter((game) => game.state === "pre");
@@ -174,47 +223,6 @@ if (!stop) setLogs(recentLogs);
           setNote(top.length ? "" : "No prop book is posted for these games yet.");
         }
 
-        // NFL props use actual named-player game logs, not the generic role priors
-        // used by the team-level NFL game simulator.
-        try {
-          const nflSlate = await loadSlate({ data: { sport: "nfl" } });
-          const nflGames = nflSlate.games.filter((game) => game.state === "pre");
-          const nflCards = await Promise.all(nflGames.map(async (game) => {
-            try {
-              const card = await loadCard({
-                data: {
-                  sport: "nfl",
-                  eventId: game.id,
-                  homeId: game.homeId,
-                  awayId: game.awayId,
-                  homeAbbr: game.homeAbbr,
-                  awayAbbr: game.awayAbbr,
-                },
-              });
-              return { game, card };
-            } catch {
-              return null;
-            }
-          }));
-          const nflIds = [...new Set(
-            nflCards.filter((item) => item !== null)
-              .flatMap((item) => item.card.pack.markets.flatMap((market) => market.players.map((player) => player.id)))
-              .filter(Boolean),
-          )].slice(0, 60);
-          const nflLogs = nflIds.length ? await loadNflLogs({ data: { ids: nflIds } }).catch(() => ({})) : {};
-          const nflRanked: NflPropPick[] = [];
-          for (const item of nflCards) {
-            if (!item) continue;
-            nflRanked.push(...buildNflPropPicks(item.game.id, item.card.pack.markets, nflLogs));
-          }
-          nflRanked.sort((a, b) => b.edge - a.edge);
-          if (!stop) {
-            setNflPicks(nflRanked.slice(0, 5));
-            setNflNote(nflRanked.length ? "" : "No NFL prop cleared the game-log sample, two-sided price, market-edge, and expected-value filters. Missing or ambiguous player logs remain passes.");
-          }
-        } catch {
-          if (!stop) setNflNote("NFL prop data did not load. No NFL props were recommended.");
-        }
       } catch (err) {
         if (!stop) setNote(err instanceof Error ? err.message : "Props did not load.");
       }
@@ -293,7 +301,7 @@ if (!stop) setLogs(recentLogs);
             <p className="text-base font-medium text-ink">{index + 1}. {pick.player} {pick.side} {pick.line} {pick.market.toLowerCase()}</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <Cell label="Price" value={pick.price} />
-              <Cell label="Model chance" value={`${Math.round(pick.probability * 100)}%`} />
+              <Cell label="Screening estimate" value={`${Math.round(pick.probability * 100)}%`} />
               <Cell label="No-vig market" value={`${Math.round(pick.marketProbability * 100)}%`} />
               <Cell label="Edge" value={`+${(pick.edge * 100).toFixed(1)} pts`} good />
               <Cell label="Projection" value={pick.projection.toFixed(1)} />
