@@ -4,6 +4,7 @@ import { buildForm, buildProps, buildSlate, type SlateSport } from "./build";
 import { buildTennis } from "./tennis";
 import { buildCollege } from "./ncaab";
 import { boxLines, recentLog } from "./player-log";
+import { recentNflLog } from "@/lib/desk/nfl-prop-rank";
 import { gradeTennisCalls } from "./tennis-grade";
 import { nhlEdges } from "@/lib/desk/nhl-rank";
 import { saveFeedSnapshot } from "@/lib/worker/feed-store";
@@ -22,6 +23,26 @@ export const loadLogs = createServerFn({ method: "POST" })
     await saveFeedSnapshot("player-logs", logs);
     return logs;
   });
+export const loadNflLogs = createServerFn({ method: "POST" })
+  .validator((data: unknown) => {
+    const ids = (data as { ids?: unknown[] } | null)?.ids ?? [];
+    return { ids: [...new Set(ids.map(String).filter(Boolean))].slice(0, 60) };
+  })
+  .handler(async ({ data }) => {
+    const logs: Record<string, Awaited<ReturnType<typeof recentNflLog>>> = {};
+    const queue = [...data.ids];
+    const workers = Array.from({ length: Math.min(5, queue.length) }, async () => {
+      while (queue.length) {
+        const id = queue.shift();
+        if (!id) continue;
+        logs[id] = await recentNflLog(id);
+      }
+    });
+    await Promise.all(workers);
+    await saveFeedSnapshot("nfl-player-logs", logs);
+    return logs;
+  });
+
 export const loadSlate = createServerFn({ method: "POST" })
   .validator((data: unknown) => {
     const sport = (data as { sport?: unknown } | null)?.sport;
