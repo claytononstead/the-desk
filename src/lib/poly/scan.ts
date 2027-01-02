@@ -5,7 +5,8 @@ import { simulateNfl } from "@/lib/sim/nfl";
 import type { PlayerInput, SideInput } from "@/lib/sim/types";
 import { buildCollege, type CollegeGame } from "@/lib/slate/ncaab";
 import { confidentPlay, type Candidate, type Play, type SportId } from "./filter";
-import { savePrediction } from "@/lib/worker/store";
+import { readSettledCalibration, savePrediction } from "@/lib/worker/store";
+import { calibrate, type SettledCall } from "@/lib/desk/calibrate";
 
 export type Watched = {
   id: string;
@@ -63,6 +64,7 @@ const OPEN = /questionable|day[- ]to[- ]day|game[- ]time/i;
 const OUT = /out|doubtful/i;
 
 let cache: { at: number; board: EdgeBoard } | null = null;
+let calibrationRows: SettledCall[] = [];
 
 function etDay(now = Date.now()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -282,6 +284,12 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
   const plays: Play[] = [];
   const watched: Watched[] = [];
   const notes: string[] = [];
+  try {
+    calibrationRows = await readSettledCalibration();
+  } catch {
+    calibrationRows = [];
+    notes.push("Historical calibration data unavailable; raw model probabilities are being used.");
+  }
   let nbaEvents: EventCard[] = [];
   let nflEvents: EventCard[] = [];
   let cbbEvents: EventCard[] = [];
@@ -531,7 +539,9 @@ async function offerPair(
     const bid = index === 0 ? quote.bid : 1 - quote.ask;
     const laying = side.kind === "spread" && (side.line ?? 0) < 0;
     const marquee = (side.kind === "ml" && ask >= 0.68) || (laying && ask >= 0.55);
-    const model = side.model;
+    const raw = side.model;
+    const calibration = calibrate(raw, base.sport ?? "nba", market, calibrationRows);
+    const model = calibration.probability;
     const game = `${event.awayAbbr} @ ${event.homeAbbr}`;
     const title = sideName(side.name, side.kind, side.line ?? null, game);
     const market =
@@ -545,11 +555,10 @@ if (!predictionSide) continue;
 const line = side.line ?? null;
 const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:${line === null ? "none" : line}`;
     const sims = base.sport === "nba" ? 10000 : base.sport === "nfl" ? 10000 : 0;
-    const raw = side.model;
     const method =
       sims === 0
-        ? "Not a simulation. College is a normal curve, standard deviation 11, around the record margin. Nothing here was fit to old bets."
-        : `${sims} sims. Ratings are season-to-date through Dec 27, 2026. ${Math.round(raw * 100)}% is the sim. It is not pulled toward 50%. It changes only after this sport and market have settled results.`;
+        ? `Not a simulation. College is a normal curve, standard deviation 11, around the record margin. ${calibration.note}`
+        : `${sims} sims. Ratings are season-to-date through Dec 27, 2026. Raw sim ${Math.round(raw * 100)}%. ${calibration.note}`;
     watched.push({ id, sport: (base.sport ?? "nba") as SportId, title, ask, model });
         const candidate: Candidate = {
       ...(base as Candidate),
