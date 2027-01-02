@@ -428,9 +428,9 @@ export async function pgReadPredictionPerformance(): Promise<PredictionPerforman
          FILTER (WHERE result IN ('hit', 'miss')) AS hit_rate,
        AVG(POWER(ph.model_probability - CASE WHEN ph.result = 'hit' THEN 1.0 ELSE 0.0 END, 2))
          FILTER (WHERE ph.result IN ('hit', 'miss')) AS brier_score,
-       AVG((closing.mid - ph.market_price) * 100)
-         FILTER (WHERE ph.result IN ('hit', 'miss') AND closing.mid IS NOT NULL) AS average_clv_cents,
-       COUNT(closing.mid) FILTER (WHERE ph.result IN ('hit', 'miss'))::int AS clv_samples,
+       AVG((closing.mid - entry.mid) * 100)
+         FILTER (WHERE ph.result IN ('hit', 'miss') AND closing.mid IS NOT NULL AND entry.mid IS NOT NULL) AS average_clv_cents,
+       COUNT(*) FILTER (WHERE ph.result IN ('hit', 'miss') AND closing.mid IS NOT NULL AND entry.mid IS NOT NULL)::int AS clv_samples,
        AVG(
          CASE WHEN ph.result = 'hit'
            THEN (1.0 - ph.market_price) / ph.market_price
@@ -449,6 +449,15 @@ export async function pgReadPredictionPerformance(): Promise<PredictionPerforman
            AND ph.market_price > 0
        )::int AS poly_return_samples
      FROM prediction_history ph
+     LEFT JOIN LATERAL (
+       SELECT (s.bid + s.ask) / 2.0 AS mid
+       FROM prediction_price_snapshots s
+       WHERE s.prediction_id = ph.id
+         AND s.observed_at >= ph.created_at - interval '1 minute'
+         AND s.observed_at <= ph.created_at + interval '2 minutes'
+       ORDER BY ABS(EXTRACT(EPOCH FROM (s.observed_at - ph.created_at)))
+       LIMIT 1
+     ) entry ON TRUE
      LEFT JOIN LATERAL (
        SELECT (s.bid + s.ask) / 2.0 AS mid
        FROM prediction_price_snapshots s
@@ -482,8 +491,16 @@ export async function pgReadPredictionPerformance(): Promise<PredictionPerforman
 export async function pgReadWalkForwardBacktest(): Promise<WalkForwardRow[]> {
   const result = await pool().query(
     `SELECT p.id, p.sport, p.market, p.event_start, p.created_at, p.settled_at, p.raw_model_probability,
-       p.market_price, p.result, p.recommended, closing.mid AS closing_mid
+       p.market_price, p.result, p.recommended, entry.mid AS market_mid, closing.mid AS closing_mid
      FROM prediction_history p
+     LEFT JOIN LATERAL (
+       SELECT (s.bid + s.ask) / 2.0 AS mid
+       FROM prediction_price_snapshots s
+       WHERE s.prediction_id = p.id
+         AND s.observed_at >= p.created_at - interval '1 minute'
+         AND s.observed_at <= p.created_at + interval '2 minutes'
+       ORDER BY ABS(EXTRACT(EPOCH FROM (s.observed_at - p.created_at))) LIMIT 1
+     ) entry ON TRUE
      LEFT JOIN LATERAL (
        SELECT (s.bid + s.ask) / 2.0 AS mid
        FROM prediction_price_snapshots s
@@ -502,6 +519,7 @@ export async function pgReadWalkForwardBacktest(): Promise<WalkForwardRow[]> {
     settledAt: row.settled_at ? (row.settled_at instanceof Date ? row.settled_at.toISOString() : new Date(row.settled_at).toISOString()) : null,
     rawModelProbability: num(row.raw_model_probability) ?? Number.NaN,
     marketPrice: num(row.market_price) ?? Number.NaN,
+    marketMid: num(row.market_mid),
     result: row.result === 'hit' || row.result === 'miss' || row.result === 'push' ? row.result : null,
     recommended: Boolean(row.recommended),
     closingMid: num(row.closing_mid),
