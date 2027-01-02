@@ -331,6 +331,23 @@ export async function pgClose(): Promise<void> {
 }
 
 
+export type SettledCalibrationRow = { sport: string; market: string; model: number; hit: boolean };
+
+export async function pgReadSettledCalibration(): Promise<SettledCalibrationRow[]> {
+  const result = await pool().query(
+    `SELECT sport, market, model_probability, (result = 'hit') AS hit
+     FROM prediction_history
+     WHERE result IN ('hit', 'miss')
+     ORDER BY settled_at ASC`,
+  );
+  return result.rows.map((row) => ({
+    sport: String(row.sport),
+    market: String(row.market),
+    model: num(row.model_probability) ?? 0,
+    hit: Boolean(row.hit),
+  }));
+}
+
 export type PredictionPerformance = {
   sport: string;
   market: string;
