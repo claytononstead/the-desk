@@ -4,7 +4,7 @@ import { bestBySport, topOverall, type RankInput } from "./best.ts";
 import { calibrate } from "./calibrate.ts";
 import { devigPair, impliedAmerican, toDecimal } from "./price.ts";
 import { stableHash } from "../sim/rng.ts";
-import { blendPerMinuteRate } from "./prop-rank.ts";
+import { blendPerMinuteRate, pairTwoSidedLine } from "./prop-rank.ts";
 
 function rankInput(overrides: Partial<RankInput> = {}): RankInput {
   return {
@@ -101,4 +101,28 @@ test("season baseline is retained when recent data is missing or invalid", () =>
 test("rate blending handles invalid season baselines safely", () => {
   assert.equal(blendPerMinuteRate(Number.NaN, 1, 10), 0);
   assert.equal(blendPerMinuteRate(-1, 1, 10), 0);
+});
+
+
+test("prop prices are paired only when the same line has explicit opposite sides", () => {
+  assert.equal(pairTwoSidedLine([
+    { line: "24.5", price: "-110", side: null },
+    { line: "24.5", price: "-110", side: null },
+  ]), null);
+  assert.equal(pairTwoSidedLine([
+    { line: "24.5", price: "-110", side: "over" },
+    { line: "25.5", price: "-110", side: "under" },
+  ]), null);
+  assert.deepEqual(pairTwoSidedLine([
+    { line: "24.5", price: "-115", side: "over" },
+    { line: "24.5", price: "-105", side: "under" },
+  ]), { line: 24.5, overPrice: "-115", underPrice: "-105" });
+});
+
+test("ambiguous duplicate quotes on one prop side are rejected", () => {
+  assert.equal(pairTwoSidedLine([
+    { line: "24.5", price: "-110", side: "over" },
+    { line: "24.5", price: "-105", side: "over" },
+    { line: "24.5", price: "-110", side: "under" },
+  ]), null);
 });
