@@ -12,6 +12,8 @@ import {
   pgSettlePrediction,
   pgReadPredictionPerformance,
   pgReadSettledCalibration,
+  pgReadMarketMovements,
+  type MarketMovement,
   type SettledCalibrationRow,
   type PredictionPerformance,
   type PredictionRecord,
@@ -196,4 +198,11 @@ export function readSettledCalibration(): Promise<SettledCalibrationRow[]> {
     return Promise.resolve([]);
   }
   return pgReadSettledCalibration();
+}
+
+export function readMarketMovements(): Promise<MarketMovement[]> {
+  if (!usesPostgres()) {
+    return Promise.resolve([]);
+  }
+  return pgReadMarketMovements();
 }
