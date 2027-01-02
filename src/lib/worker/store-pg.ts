@@ -363,6 +363,8 @@ export type MarketMovement = {
   previousAsk: number;
   currentAsk: number;
   moveCents: number;
+  edgeNowCents: number;
+  edgeGone: boolean;
   observedAt: string;
 };
 
@@ -378,7 +380,7 @@ export async function pgReadMarketMovements(): Promise<MarketMovement[]> {
          AND p.event_start > now()
          AND s.observed_at > now() - interval '48 hours'
      )
-     SELECT p.id, p.sport, p.title, r.previous_ask, r.ask, r.observed_at
+     SELECT p.id, p.sport, p.title, p.model_probability, r.previous_ask, r.ask, r.observed_at
      FROM recent r
      JOIN prediction_history p ON p.id = r.prediction_id
      WHERE r.newest = 1
@@ -394,6 +396,8 @@ export async function pgReadMarketMovements(): Promise<MarketMovement[]> {
     previousAsk: num(row.previous_ask) ?? 0,
     currentAsk: num(row.ask) ?? 0,
     moveCents: Math.round(((num(row.ask) ?? 0) - (num(row.previous_ask) ?? 0)) * 100),
+    edgeNowCents: Math.round(((num(row.model_probability) ?? 0) - (num(row.ask) ?? 0)) * 100),
+    edgeGone: (num(row.model_probability) ?? 0) - (num(row.ask) ?? 0) < 0.05,
     observedAt: row.observed_at instanceof Date
       ? row.observed_at.toISOString()
       : new Date(row.observed_at).toISOString(),
