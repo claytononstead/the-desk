@@ -15,17 +15,23 @@ export const Route = createFileRoute("/api/jobs/refresh")({
         try {
           const result = await refreshSportsFeeds();
 
+          const failed = result.sources.filter((source) => !source.ok);
+          const note = result.sources
+            .map((source) => `${source.source}: ${source.ok ? `ok (${source.count})` : `failed (${source.error})`}`)
+            .join("; ");
+
           await recordJobRun({
             name: "refresh",
             startedAt,
-            ok: true,
-            note: `NBA teams: ${result.nbaTeams}; NFL teams: ${result.nflTeams}`,
+            ok: result.ok,
+            note,
+            error: failed.length ? failed.map((source) => `${source.source}: ${source.error}`).join("; ") : null,
           });
 
-          return Response.json({
-            ok: true,
-            ...result,
-          });
+          return Response.json(
+            { ...result, note },
+            { status: result.ok ? 200 : 503 },
+          );
         } catch (error) {
           const message =
             error instanceof Error ? error.message : "Unknown refresh error";
