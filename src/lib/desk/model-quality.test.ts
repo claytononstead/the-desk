@@ -79,6 +79,12 @@ test("best-bet ranking excludes passes and ranks eligible value by EV times reli
 });
 
 
+test("global best-of-day never fills empty slots with passes or below-floor candidates", () => {
+  const qualified = rankInput({ id: "qualified", sport: "nba", title: "Qualified · A @ B" });
+  const pass = rankInput({ id: "pass-only", title: "Pass · C @ D", take: false, ev: 0.17 });
+  const belowFloor = rankInput({ id: "below-floor", title: "Thin · E @ F", ev: 0.049 });
+  assert.deepEqual(topOverall([qualified, pass, belowFloor], 3).map((row) => row.id), ["qualified"]);
+});
 test("global best-of-day includes valid four-cent tennis edges without lowering other sports' floor", () => {
   const tennis = rankInput({ id: "tennis-four-cent", sport: "tennis", title: "Player A to win · ATP Player A vs Player B", ev: 0.04, confidence: 0.62, take: true });
   const nfl = rankInput({ id: "nfl-four-cent", sport: "nfl", title: "NFL moneyline · Away @ Home", ev: 0.04, confidence: 0.62, take: true });
