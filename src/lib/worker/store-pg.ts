@@ -478,3 +478,31 @@ export async function pgReadPredictionPerformance(): Promise<PredictionPerforman
     polyReturnSamples: Number(row.poly_return_samples ?? 0),
   }));
 }
+
+export async function pgReadWalkForwardBacktest(): Promise<WalkForwardRow[]> {
+  const result = await pool().query(
+    `SELECT p.id, p.sport, p.market, p.event_start, p.raw_model_probability,
+       p.market_price, p.result, p.recommended, closing.mid AS closing_mid
+     FROM prediction_history p
+     LEFT JOIN LATERAL (
+       SELECT (s.bid + s.ask) / 2.0 AS mid
+       FROM prediction_price_snapshots s
+       WHERE s.prediction_id = p.id AND s.observed_at < p.event_start
+       ORDER BY s.observed_at DESC LIMIT 1
+     ) closing ON TRUE
+     WHERE p.raw_model_probability IS NOT NULL
+     ORDER BY p.event_start ASC, p.id ASC`,
+  );
+  const calls: BacktestCall[] = result.rows.map((row) => ({
+    id: String(row.id),
+    sport: String(row.sport),
+    market: String(row.market),
+    eventStart: row.event_start instanceof Date ? row.event_start.toISOString() : new Date(row.event_start).toISOString(),
+    rawModelProbability: num(row.raw_model_probability) ?? Number.NaN,
+    marketPrice: num(row.market_price) ?? Number.NaN,
+    result: row.result === 'hit' || row.result === 'miss' || row.result === 'push' ? row.result : null,
+    recommended: Boolean(row.recommended),
+    closingMid: num(row.closing_mid),
+  }));
+  return walkForwardBacktest(calls);
+}
