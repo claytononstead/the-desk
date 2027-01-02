@@ -139,6 +139,22 @@ export function PolyDesk({ sport, bankroll }: { sport: DeskSport; bankroll: numb
           )}
         </div>
       ) : null}
+      {sport !== "nhl" && board?.movements.some((row) => row.sport === sport) ? (
+        <div className="mt-6">
+          <h2 className="font-mono text-xs uppercase tracking-widest text-muted">Market movement · 2¢ or more</h2>
+          <p className="mt-1 text-xs text-muted">Observed pregame price changes, not automatic buy or sell signals.</p>
+          <div className="mt-3 flex flex-col gap-2">
+            {board.movements.filter((row) => row.sport === sport).slice(0, 5).map((row) => (
+              <div key={row.id} className="rounded-lg border border-line bg-surface px-3 py-3">
+                <p className="text-sm font-medium text-ink">{row.title}</p>
+                <p className="mt-1 text-xs text-muted">
+                  Ask moved {row.moveCents > 0 ? "up" : "down"} {Math.abs(row.moveCents)}¢ · {Math.round(row.previousAsk * 100)}¢ → {Math.round(row.currentAsk * 100)}¢
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {sport !== "nhl" && board?.watched.some((row) => row.sport === sport) ? (
         <div className="mt-6">
           <h2 className="font-mono text-xs uppercase tracking-widest text-muted">Research only · not bets</h2>
