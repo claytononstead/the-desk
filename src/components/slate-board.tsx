@@ -1365,7 +1365,6 @@ function toSide(
     pace: 62,
     offEpa: team.offEpa,
     defEpa: team.defEpa,
-  
     players: team.players.map((player) =>     
       blankPlayer({ ...player }),
     ),
