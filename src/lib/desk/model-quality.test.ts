@@ -79,6 +79,13 @@ test("best-bet ranking excludes passes and ranks eligible value by EV times reli
 });
 
 
+test("global best-of-day includes valid four-cent tennis edges without lowering other sports' floor", () => {
+  const tennis = rankInput({ id: "tennis-four-cent", sport: "tennis", title: "Player A to win · ATP Player A vs Player B", ev: 0.04, confidence: 0.62, take: true });
+  const nfl = rankInput({ id: "nfl-four-cent", sport: "nfl", title: "NFL moneyline · Away @ Home", ev: 0.04, confidence: 0.62, take: true });
+  assert.equal(topOverall([tennis, nfl], 3).some((row) => row.id === tennis.id), true);
+  assert.equal(topOverall([tennis, nfl], 3).some((row) => row.id === nfl.id), false);
+});
+
 test("simulation seeds are stable and distinguish different player/stat identifiers", () => {
   assert.equal(stableHash("game:Player A:PTS"), stableHash("game:Player A:PTS"));
   assert.notEqual(stableHash("game:Player A:PTS"), stableHash("game:PTS:Player A"));
