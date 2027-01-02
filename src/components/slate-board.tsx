@@ -4,7 +4,7 @@ import { calibrate, type SettledCall } from "@/lib/desk/calibrate";
 import { bookBankroll, bookOpen, paperStake, settlePaper, type PaperBet, type PaperStrategy } from "@/lib/desk/paper";
 import { calibration, type GradedBet } from "@/lib/desk/grade";
 import { explainMiss, type LockedCall } from "@/lib/desk/miss";
-import { loadCard, loadSlate } from "@/lib/slate/server";
+import { loadCard, loadSlate, loadNbaPlayerStats } from "@/lib/slate/server";
 import type { PropMarket, PropPack, Slate, SlateGame } from "@/lib/slate/build";
 import { gameFlags, likelyProps, sideQuotes, type SideFlag } from "@/lib/slate/flags";
 import { confidentParlays, quarterKelly, sellTarget, storeParlay, waitNote, type ComboLeg } from "@/lib/slate/stake";
@@ -28,6 +28,9 @@ function clockLabel(game: SlateGame): string {
 
 export function SlateBoard({ sport, mode = "analytics" }: { sport: "nba" | "nfl" | "nhl"; mode?: "analytics" | "parlays" }) {
   const [slate, setSlate] = useState<Slate | null>(null);
+  const [nbaStats, setNbaStats] = useState<
+  Awaited<ReturnType<typeof loadNbaPlayerStats>> | null
+>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [packs, setPacks] = useState<Record<string, PropPack>>({});
@@ -51,7 +54,26 @@ export function SlateBoard({ sport, mode = "analytics" }: { sport: "nba" | "nfl"
   useEffect(() => {
     void refresh();
   }, [sport]);
+useEffect(() => {
+  if (sport !== "nba") {
+    setNbaStats(null);
+    return;
+  }
 
+  let stop = false;
+
+  void loadNbaPlayerStats()
+    .then((snapshot) => {
+      if (!stop) setNbaStats(snapshot);
+    })
+    .catch(() => {
+      if (!stop) setNbaStats(null);
+    });
+
+  return () => {
+    stop = true;
+  };
+}, [sport]);
   useEffect(() => {
     if (!slate) return;
     let stop = false;
@@ -133,9 +155,9 @@ export function SlateBoard({ sport, mode = "analytics" }: { sport: "nba" | "nfl"
   const finals = games.filter((game) => game.state === "post");
   const sims = useMemo(() => {
     const out: Record<string, ReturnType<typeof simulateGame>> = {};
-    for (const game of slate?.games ?? []) out[game.id] = simulateGame(game);
+    for (const game of slate?.games ?? []) out[game.id] = simulateGame(game, nbaStats);
     return out;
-  }, [slate]);
+  }, [slate, nbaStats]);
   const picks = useMemo(() => {
     const edges: { game: SlateGame; flag: SideFlag }[] = [];
     const hits: { game: SlateGame; flag: SideFlag }[] = [];
