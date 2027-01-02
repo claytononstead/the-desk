@@ -76,7 +76,6 @@ export function recommendationBlockReason(row: Candidate): string | null {
 /** A bet must clear data, injury, market-type, and conservative edge safeguards. */
 export function confidentPlay(row: Candidate): Play | null {
   if (recommendationBlockReason(row)) return null;
-  const edge = row.model - row.ask;
   const fairCents = Math.round(row.model * 100);
   const askCents = Math.round(row.ask * 100);
   return {
