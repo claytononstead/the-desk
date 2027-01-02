@@ -139,6 +139,21 @@ export function PolyDesk({ sport, bankroll }: { sport: DeskSport; bankroll: numb
           )}
         </div>
       ) : null}
+      {sport !== "nhl" && board?.watched.some((row) => row.sport === sport) ? (
+        <div className="mt-6">
+          <h2 className="font-mono text-xs uppercase tracking-widest text-muted">Research only · not bets</h2>
+          <p className="mt-1 text-xs text-muted">These markets were checked but did not pass all recommendation safeguards.</p>
+          <div className="mt-3 flex flex-col gap-2">
+            {board.watched.filter((row) => row.sport === sport).slice(0, 6).map((row) => (
+              <div key={row.id} className="rounded-lg border border-line bg-surface px-3 py-3">
+                <p className="text-sm font-medium text-ink">{row.title}</p>
+                <p className="mt-1 text-xs text-muted">Market ask {Math.round(row.ask * 100)}¢ · model {Math.round(row.model * 100)}%</p>
+                <p className="mt-1 text-xs text-ada">{row.reason}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
