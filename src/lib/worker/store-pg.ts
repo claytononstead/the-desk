@@ -406,6 +406,8 @@ export type PredictionPerformance = {
   brierScore: number | null;
   averageClvCents: number | null;
   clvSamples: number;
+  averagePolyReturn: number | null;
+  polyReturnSamples: number;
 };
 
 export async function pgReadPredictionPerformance(): Promise<PredictionPerformance[]> {
@@ -425,7 +427,24 @@ export async function pgReadPredictionPerformance(): Promise<PredictionPerforman
          FILTER (WHERE ph.result IN ('hit', 'miss')) AS brier_score,
        AVG((closing.mid - ph.market_price) * 100)
          FILTER (WHERE ph.result IN ('hit', 'miss') AND closing.mid IS NOT NULL) AS average_clv_cents,
-       COUNT(closing.mid) FILTER (WHERE ph.result IN ('hit', 'miss'))::int AS clv_samples
+       COUNT(closing.mid) FILTER (WHERE ph.result IN ('hit', 'miss'))::int AS clv_samples,
+       AVG(
+         CASE WHEN ph.result = 'hit'
+           THEN (1.0 - ph.market_price) / ph.market_price
+           ELSE -1.0
+         END
+       ) FILTER (
+         WHERE ph.result IN ('hit', 'miss')
+           AND ph.recommended = TRUE
+           AND ph.id LIKE 'poly:%'
+           AND ph.market_price > 0
+       ) AS average_poly_return,
+       COUNT(*) FILTER (
+         WHERE ph.result IN ('hit', 'miss')
+           AND ph.recommended = TRUE
+           AND ph.id LIKE 'poly:%'
+           AND ph.market_price > 0
+       )::int AS poly_return_samples
      FROM prediction_history ph
      LEFT JOIN LATERAL (
        SELECT (s.bid + s.ask) / 2.0 AS mid
@@ -452,5 +471,7 @@ export async function pgReadPredictionPerformance(): Promise<PredictionPerforman
     brierScore: num(row.brier_score),
     averageClvCents: num(row.average_clv_cents),
     clvSamples: Number(row.clv_samples ?? 0),
+    averagePolyReturn: num(row.average_poly_return),
+    polyReturnSamples: Number(row.poly_return_samples ?? 0),
   }));
 }
