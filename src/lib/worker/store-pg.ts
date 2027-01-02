@@ -1,4 +1,5 @@
 import { walkForwardBacktest, type BacktestCall, type WalkForwardRow } from "@/lib/desk/backtest";
+export type { WalkForwardRow } from "@/lib/desk/backtest";
 import pg from "pg";
 import type { PaperBet } from "@/lib/desk/paper";
 import type { BookFile, JobName } from "@/lib/worker/store";
