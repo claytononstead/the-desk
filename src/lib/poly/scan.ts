@@ -303,9 +303,9 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
   try {
     nflEvents = await eventsFor("nfl", "nfl", day);
   } catch {
-    notes.push("No NFL contracts on today's slate.");
+    notes.push("No NFL markets were posted on today's Polymarket slate.");
   }
-  if (!nflEvents.length && !notes.some((note) => note.includes("NFL"))) notes.push("No NFL games on today's slate.");
+  if (!nflEvents.length && !notes.some((note) => note.includes("NFL"))) notes.push("No NFL markets were posted on today's Polymarket slate.");
   let cbbNews = false;
   try {
     cbbEvents = await eventsFor("ncaa-basketball", "cbb", day);
@@ -364,6 +364,9 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
         notes.push(event.title + ": college scoring failed: " + (err instanceof Error ? err.message : String(err)));
       }
     }
+  }
+  if (nflEvents.length && !plays.some((play) => play.sport === "nfl")) {
+    notes.push(`NFL: ${nflEvents.length} market game(s) were checked; no candidate cleared the model, injury, price, and edge filters.`);
   }
   plays.sort((a, b) => b.fairCents - b.askCents - (a.fairCents - a.askCents));
   const movements = await readMarketMovements().catch(() => []);
