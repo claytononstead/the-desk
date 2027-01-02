@@ -46,6 +46,7 @@ function rankGame(game: SlateGame, homeGf: number, homeGa: number, awayGf: numbe
         ev: flag.ev,
         confidence: flag.model,
         quality: 0.52,
+        reliability: 0.52,
         note: "No shrink on this number.",
         price: flag.american == null ? "no price" : formatAmerican(flag.american),
         profitPer100: flag.ev * 100,
