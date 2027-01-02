@@ -422,11 +422,14 @@ if (openPlayers.length) {
     notes.push(`${event.title} has no rating.`);
     return;
   }
+  const moneylineQuote = closest(event.quotes, "moneyline");
   const spreadQuote = closest(event.quotes, "spreads");
   const totalQuote = closest(event.quotes, "totals");
   const homeSpread = homeLine(spreadQuote, event);
   const needsSimulation =
-    (spreadQuote != null && homeSpread != null) || totalQuote?.line != null;
+    moneylineQuote != null ||
+    (spreadQuote != null && homeSpread != null) ||
+    totalQuote?.line != null;
   if (!needsSimulation) return;
 
   const sim =
@@ -499,6 +502,23 @@ if (openPlayers.length) {
   const scoreLine =
     "Simulation projected " + home.label + " " + sim.meanHome.toFixed(1) +
     " – " + away.label + " " + sim.meanAway.toFixed(1) + "." + injuryImpactNote;
+
+  if (moneylineQuote) {
+    await offerPair(
+      plays,
+      watched,
+      waiting,
+      checked,
+      base,
+      moneylineQuote,
+      [
+        { name: moneylineQuote.outcomes[0] ?? "", model: winOf(moneylineQuote.outcomes[0] ?? ""), kind: "ml", support: scoreLine, win: winOf(moneylineQuote.outcomes[0] ?? ""), cover: null },
+        { name: moneylineQuote.outcomes[1] ?? "", model: winOf(moneylineQuote.outcomes[1] ?? ""), kind: "ml", support: scoreLine, win: winOf(moneylineQuote.outcomes[1] ?? ""), cover: null },
+      ],
+      scoreLine,
+      event,
+    );
+  }
 
   if (spreadQuote && homeSpread != null) {
    await offerPair(
