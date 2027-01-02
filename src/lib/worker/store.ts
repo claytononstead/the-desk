@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import type { WalkForwardRow } from "@/lib/desk/backtest";
 import { dirname } from "node:path";
 import { bookBankroll, type PaperBet } from "@/lib/desk/paper";
 import {
@@ -18,7 +19,6 @@ import {
   type SettledCalibrationRow,
   type PredictionPerformance,
   type PredictionRecord,
-  type WalkForwardRow,
 } from "@/lib/worker/store-pg";
 
 export type JobName = "scan" | "settle" | "health" | "refresh";
