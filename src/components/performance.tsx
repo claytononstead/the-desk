@@ -202,7 +202,7 @@ if (!box) {
     <section className="mt-4">
       <h2 className="font-mono text-xs uppercase tracking-widest text-ink">Permanent prediction history</h2>
       <p className="mt-1 text-sm text-muted">
-        Database-logged NBA moneyline predictions, including passes. Results are grouped by sport, market, and recommendation status. Pushes are excluded from hit rate and Brier score.
+        Database-logged predictions across supported sports and markets, including passes. Results are grouped by sport, market, and recommendation status. Pushes are excluded from hit rate and Brier score.
       </p>
       {historical.length === 0 ? (
         <p className="mt-3 text-sm text-muted">No settled database predictions yet. New eligible NBA games are recorded as the paper worker scans them when PostgreSQL is connected.</p>
