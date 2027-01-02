@@ -71,12 +71,10 @@ function getAthletes(data: any): unknown[] {
     throw new Error("ESPN roster has an unexpected format");
   }
 
-  // ESPN grouped format: offense, defense, special teams.
   const groupedPlayers = data.athletes.flatMap((group: any) =>
     Array.isArray(group?.items) ? group.items : []
   );
 
-  // ESPN direct-list format.
   const directPlayers = data.athletes.filter(
     (athlete: any) => athlete?.id && athlete?.fullName
   );
