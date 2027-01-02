@@ -225,7 +225,7 @@ if (!box) {
       )}
       <h2 className="mt-6 font-mono text-xs uppercase tracking-widest text-ink">Walk-forward backtest</h2>
       <p className="mt-1 text-sm text-muted">
-        Each prediction is scored using only results from games that started earlier. The calibrated score is learned chronologically; market Brier uses the original entry ask as the market baseline. This replay uses captured records only and cannot recreate prices that were never saved.
+        Each prediction is scored using only results that had already settled when that prediction was first recorded. The calibrated score is learned chronologically; market Brier uses the original entry ask as the market baseline. This replay uses captured records only and cannot recreate prices that were never saved.
       </p>
       {backtest.length === 0 ? (
         <p className="mt-3 text-sm text-muted">No raw-probability history is ready yet. New scans will build this dataset; older records without a stored raw forecast are excluded from the replay.</p>
