@@ -576,15 +576,7 @@ function sideOf(name: string, event: EventCard): "home" | "away" | null {
   if (homeMatch === awayMatch) return null;
   return homeMatch ? "home" : "away";
 }
-  const key = name.toLowerCase();
-  const hit = (abbr: string, label: string) => {
-    const full = label.toLowerCase();
-    return (full && (key.includes(full) || full.includes(key))) || key === abbr.toLowerCase();
-  };
-  if (hit(event.homeAbbr, event.homeName)) return "home";
-  if (hit(event.awayAbbr, event.awayName)) return "away";
-  return null;
-}
+
 
 function nameWin(name: string, event: EventCard, away: number, home: number): number {
   const side = sideOf(name, event);
