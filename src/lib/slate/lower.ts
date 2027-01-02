@@ -137,7 +137,6 @@ function rowOf(match: Listed, left: Rated | null, right: Rated | null): TennisRo
   const chartA = surface ? playerRate(match.a, surface, tour) : null;
   const chartB = surface ? playerRate(match.b, surface, tour) : null;
   const charted = Boolean(chartA?.usable && chartB?.usable);
-  const blocks: string[] = [];
   const formA = women && surface ? womanForm(match.a, surface) : !women && surface ? menItfForm(match.a, surface) : null;
   const formB = women && surface ? womanForm(match.b, surface) : !women && surface ? menItfForm(match.b, surface) : null;
   const blocks: string[] = [];
