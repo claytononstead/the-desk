@@ -3,7 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "*": false,
-      "main": true
+      "main": true,
+      "feature/desk-reliability-performance": true
     }
   },
   "installCommand": "npm install --omit=dev --no-audit --no-fund",
