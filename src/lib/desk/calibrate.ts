@@ -8,11 +8,8 @@ export type SettledCall = {
 const MIN_SAMPLE = 40;
 
 function band(model: number): string {
-  if (model < 0.6) return "50–59%";
-  if (model < 0.7) return "60–69%";
-  if (model < 0.8) return "70–79%";
-  if (model < 0.9) return "80–89%";
-  return "90%+";
+  const lower = Math.min(90, Math.max(0, Math.floor(model * 10) * 10));
+  return lower === 90 ? "90–100%" : `${lower}–${lower + 9}%`;
 }
 
 /** Move a probability only by the settled gap for that sport and market. Never pull it toward 50% by a fixed amount. */

@@ -57,17 +57,66 @@ const FEEDS = [
   },
 ];
 
-async function fetchJson(url: string): Promise<any> {
-  const response = await fetch(url, {
-    headers: { Accept: "application/json" },
-    signal: AbortSignal.timeout(20000),
-  });
+const RETRY_DELAYS_MS = [500, 1_500] as const;
 
-  if (!response.ok) {
-    throw new Error(`ESPN returned ${response.status} for ${url}`);
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchJson(url: string): Promise<any> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(20000),
+      });
+
+      if (!response.ok) {
+        throw new Error(`ESPN returned ${response.status} for ${url}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      lastError = error;
+      if (attempt < RETRY_DELAYS_MS.length) {
+        await wait(RETRY_DELAYS_MS[attempt]);
+      }
+    }
   }
 
-  return response.json();
+  throw lastError instanceof Error ? lastError : new Error("ESPN request failed");
+}
+
+async function fetchRoster(
+  url: string,
+  team: EspnTeam,
+  feed: (typeof FEEDS)[number],
+): Promise<unknown[]> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      const data = await fetchJson(url);
+      const roster = getAthletes(data);
+
+      if (roster.length < feed.minimumPlayers) {
+        throw new Error(
+          `${team.displayName ?? team.name ?? team.id} has only ${roster.length} roster entries`,
+        );
+      }
+
+      return roster;
+    } catch (error) {
+      lastError = error;
+      if (attempt < RETRY_DELAYS_MS.length) {
+        await wait(RETRY_DELAYS_MS[attempt]);
+      }
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("ESPN roster request failed");
 }
 
 function getTeams(data: any): EspnTeam[] {
@@ -133,17 +182,11 @@ async function refreshLeague(
       const index = nextTeam++;
       const team = teams[index];
 
-      const data = await fetchJson(
+      const roster = await fetchRoster(
         `${base}/teams/${team.id}/roster`,
+        team,
+        feed,
       );
-
-      const roster = getAthletes(data);
-
-      if (roster.length < feed.minimumPlayers) {
-        throw new Error(
-          `${team.displayName ?? team.name ?? team.id} has only ${roster.length} roster entries`,
-        );
-      }
 
       rosters[index] = {
         id: team.id,
@@ -155,7 +198,7 @@ async function refreshLeague(
   }
 
   await Promise.all(
-    Array.from({ length: 6 }, () => worker()),
+    Array.from({ length: 3 }, () => worker()),
   );
 
   return {
@@ -238,7 +281,7 @@ async function refreshNbaPlayerStats(): Promise<NbaStatsSnapshot> {
 
       if (
         !Object.values(stat).slice(4).every(
-          (value) => Number.isFinite(value) && value >= 0,
+          (value) => typeof value === "number" && Number.isFinite(value) && value >= 0,
         )
       ) {
         continue;
@@ -273,27 +316,70 @@ async function refreshNbaPlayerStats(): Promise<NbaStatsSnapshot> {
   };
 }
 
-/** Refresh and save validated NBA and NFL rosters and NBA player statistics. */
+export type FeedRefreshStatus = {
+  source: "nba-rosters" | "nfl-rosters" | "nba-player-stats";
+  ok: boolean;
+  count: number;
+  error: string | null;
+};
+
+/** Refresh each source independently so one bad ESPN endpoint cannot discard successful feeds. */
 export async function refreshSportsFeeds(): Promise<{
   nbaTeams: number;
   nflTeams: number;
   nbaPlayers: number;
   refreshedAt: string;
+  sources: FeedRefreshStatus[];
+  ok: boolean;
 }> {
-  const [nba, nfl, nbaStats] = await Promise.all([
-    refreshLeague(FEEDS[0]),
-    refreshLeague(FEEDS[1]),
-    refreshNbaPlayerStats(),
+  const sources: FeedRefreshStatus[] = [];
+  let nbaTeams = 0;
+  let nflTeams = 0;
+  let nbaPlayers = 0;
+
+  const run = async (
+    source: FeedRefreshStatus["source"],
+    refresh: () => Promise<{ count: number; payload: unknown }>,
+    save: (payload: unknown) => Promise<void>,
+  ) => {
+    try {
+      const result = await refresh();
+      await save(result.payload);
+      sources.push({ source, ok: true, count: result.count, error: null });
+    } catch (error) {
+      sources.push({
+        source,
+        ok: false,
+        count: 0,
+        error: error instanceof Error ? error.message : "Unknown feed error",
+      });
+    }
+  };
+
+  await Promise.all([
+    run("nba-rosters", async () => {
+      const snapshot = await refreshLeague(FEEDS[0]);
+      nbaTeams = snapshot.teams.length;
+      return { count: nbaTeams, payload: snapshot };
+    }, (payload) => saveFeedSnapshot("nba-rosters", payload)),
+    run("nfl-rosters", async () => {
+      const snapshot = await refreshLeague(FEEDS[1]);
+      nflTeams = snapshot.teams.length;
+      return { count: nflTeams, payload: snapshot };
+    }, (payload) => saveFeedSnapshot("nfl-rosters", payload)),
+    run("nba-player-stats", async () => {
+      const snapshot = await refreshNbaPlayerStats();
+      nbaPlayers = snapshot.totalPlayers;
+      return { count: nbaPlayers, payload: snapshot };
+    }, (payload) => saveFeedSnapshot("nba-player-stats", payload)),
   ]);
 
-  await saveFeedSnapshot("nba-rosters", nba);
-  await saveFeedSnapshot("nfl-rosters", nfl);
-  await saveFeedSnapshot("nba-player-stats", nbaStats);
-
   return {
-    nbaTeams: nba.teams.length,
-    nflTeams: nfl.teams.length,
-    nbaPlayers: nbaStats.totalPlayers,
+    nbaTeams,
+    nflTeams,
+    nbaPlayers,
     refreshedAt: new Date().toISOString(),
+    sources,
+    ok: sources.every((source) => source.ok),
   };
 }

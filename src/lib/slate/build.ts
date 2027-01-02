@@ -4,8 +4,11 @@ export type SlateSport = "nba" | "nfl" | "nhl";
 
 export type SkaterRate = { name: string; pos: string; teamId: string; gpg: number; apg: number; ppg: number };
 
+export type PropSide = "over" | "under";
+
 export type PropLine = {
   line: string;
+  side: PropSide | null;
   price: string | null;
   openPrice: string | null;
   openLine: string | null;
@@ -51,6 +54,7 @@ export type SlateGame = {
   sport: SlateSport;
   id: string;
   status: string;
+  eventStart: string;
   state: "pre" | "in" | "post";
   away: string;
   home: string;
@@ -229,6 +233,7 @@ function groupProps(items: Json[], names: Map<string, string>): PropMarket[] {
     if (!line) continue;
     const row: PropLine = {
       line,
+      side: item.side === "over" || item.side === "under" ? item.side : null,
       price: american(americanOdds?.value),
       openPrice: american(americanOdds?.open),
       openLine: lineText(total?.open) ?? lineText((open?.target as Json | undefined)?.displayValue),
@@ -567,6 +572,7 @@ async function loadSport(sport: SlateSport): Promise<{ games: SlateGame[]; warni
       sport,
       id,
       status,
+      eventStart: String(event.date ?? ""),
       state,
       away: String(awayTeam?.displayName ?? awayTeam?.abbreviation ?? "Away"),
       home: String(homeTeam?.displayName ?? homeTeam?.abbreviation ?? "Home"),
@@ -694,6 +700,10 @@ export async function buildProps(input: {
   const markets = groupProps(props.items, names).filter((market) => keepMarket(input.sport, market.name));
   const priced = markets.reduce(
     (n, market) => n + market.players.reduce((k, player) => k + player.lines.filter((line) => line.price).length, 0),
+    0,
+  );
+  const sided = markets.reduce(
+    (n, market) => n + market.players.reduce((k, player) => k + player.lines.filter((line) => line.side && line.price).length, 0),
     0,
   );
   const propNote =

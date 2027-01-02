@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import type { WalkForwardRow } from "@/lib/desk/backtest";
 import { dirname } from "node:path";
 import { bookBankroll, type PaperBet } from "@/lib/desk/paper";
 import {
@@ -10,6 +11,13 @@ import {
   pgSavePrediction,
   pgReadOpenPredictions,
   pgSettlePrediction,
+  pgReadPredictionPerformance,
+  pgReadSettledCalibration,
+  pgReadMarketMovements,
+  pgReadWalkForwardBacktest,
+  type MarketMovement,
+  type SettledCalibrationRow,
+  type PredictionPerformance,
   type PredictionRecord,
 } from "@/lib/worker/store-pg";
 
@@ -178,4 +186,30 @@ export function settlePrediction(
     throw new Error("Prediction history currently requires PostgreSQL.");
   }
   return pgSettlePrediction(id, result);
+}
+
+export function readPredictionPerformance(): Promise<PredictionPerformance[]> {
+  if (!usesPostgres()) {
+    throw new Error("Prediction performance currently requires PostgreSQL.");
+  }
+  return pgReadPredictionPerformance();
+}
+
+export function readSettledCalibration(): Promise<SettledCalibrationRow[]> {
+  if (!usesPostgres()) {
+    return Promise.resolve([]);
+  }
+  return pgReadSettledCalibration();
+}
+
+export function readMarketMovements(): Promise<MarketMovement[]> {
+  if (!usesPostgres()) {
+    return Promise.resolve([]);
+  }
+  return pgReadMarketMovements();
+}
+
+export function readWalkForwardBacktest(): Promise<WalkForwardRow[]> {
+  if (!usesPostgres()) return Promise.resolve([]);
+  return pgReadWalkForwardBacktest();
 }

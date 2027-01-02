@@ -1,7 +1,7 @@
-import { addTicket, bankrollOf, markJob, readBook, rememberChecked } from "@/lib/worker/store";
+import { addTicket, bankrollOf, markJob, readBook, rememberChecked, savePrediction, usesPostgres } from "@/lib/worker/store";
 import { devigPair, toDecimal } from "@/lib/desk/price";
 import { bookOpen, paperStake } from "@/lib/desk/paper";
-import { NBA_BY_ID } from "@/lib/sim/data";
+import { NBA_BY_ID, nbaRatingsFresh, NBA_RATINGS_AS_OF } from "@/lib/sim/data";
 import { simulateNba } from "@/lib/sim/nba";
 import type { SideInput } from "@/lib/sim/types";
 
@@ -69,6 +69,13 @@ function americanOf(node: unknown): number | null {
   return Number.isFinite(value) && Math.abs(value) >= 100 ? value : fromCurrent;
 }
 
+async function injuryReportClear(eventId: string): Promise<boolean> {
+  const summary = await getJson(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${eventId}`);
+  const injuries = summary?.injuries;
+  // An absent or incomplete report is not evidence that both teams are healthy.
+  if (!Array.isArray(injuries) || injuries.length < 2) return false;
+  return !/\b(out|doubtful|questionable|day[- ]to[- ]day)\b/i.test(JSON.stringify(injuries));
+}
 function dates(): string[] {
   const today = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
   return [0, 1, 2].map((add) => {
@@ -82,6 +89,11 @@ function dates(): string[] {
 }
 
 export async function runAutoBet(): Promise<AutoResult> {
+  if (!nbaRatingsFresh()) {
+    const note = `No bet: NBA team ratings are stale (last updated ${NBA_RATINGS_AS_OF}). Refresh the model data before resuming.`;
+    await markJob("scan", note);
+    return { at: new Date().toISOString(), scanned: 0, priced: 0, sims: 0, skipped: 0, recorded: 0, names: [], note };
+  }
   const book = await readBook();
   const open = book.tickets.filter((bet) => bet.result == null);
   const seen = new Set([...book.tickets.map((bet) => bet.gameId), ...book.checked]);
@@ -133,23 +145,58 @@ export async function runAutoBet(): Promise<AutoResult> {
         note = `${label} has a price, but the team is not on the card. No bet.`;
         continue;
       }
+      const injuriesClear = await injuryReportClear(id);
       const sim = simulateNba({ home: homeSide, away: awaySide, n: 400, seed: Number(id.slice(-6)) || 1, homeField: true, spread: null, totalLine: null });
       sims += 1;
-      await rememberChecked(id);
       const homeFair = devigPair(homeAmerican, awayAmerican).fairA;
       const awayFair = 1 - homeFair;
       const choices = [
         { key: "ml-home", title: `${homeAbbr} moneyline`, model: sim.homeWins / sim.n, american: homeAmerican, fair: homeFair, side: "home" as const },
         { key: "ml-away", title: `${awayAbbr} moneyline`, model: sim.awayWins / sim.n, american: awayAmerican, fair: awayFair, side: "away" as const },
       ];
+      const eventStart = String(comp.date ?? event.date ?? "");
+      const awayName = String((away?.team as Record<string, unknown> | undefined)?.displayName ?? awayAbbr);
+      const homeName = String((home?.team as Record<string, unknown> | undefined)?.displayName ?? homeAbbr);
+      if (usesPostgres() && Number.isFinite(Date.parse(eventStart))) {
+        for (const choice of choices) {
+          const ev = choice.model * toDecimal(choice.american) - 1;
+          const gap = choice.model - choice.fair;
+          await savePrediction({
+            id: `nba:${id}:moneyline:${choice.side}`,
+            eventId: id,
+            sport: "nba",
+            game: label,
+            market: "moneyline",
+            side: choice.side,
+            line: null,
+            title: choice.title + ` · ${label}`,
+            modelProbability: choice.model,
+            marketPrice: choice.fair,
+            recommended: injuriesClear && ev >= 0.05 && ev <= 0.14 && gap >= 0.04,
+            eventStart,
+            awayTeam: awayName,
+            homeTeam: homeName,
+          });
+        }
+      }
+      // Mark the event checked only after immutable history writes succeed.
+      // A database failure must leave the event eligible for the next scan.
+      if (usesPostgres() && !Number.isFinite(Date.parse(eventStart))) {
+        skipped += 1;
+        note = `${label} has no valid event start time. No prediction or bet was recorded.`;
+        continue;
+      }
+      await rememberChecked(id);
       const play = choices
         .map((choice) => ({ ...choice, ev: choice.model * toDecimal(choice.american) - 1, gap: choice.model - choice.fair }))
-        .filter((choice) => choice.ev >= 0.05 && choice.ev <= 0.14 && choice.gap >= 0.04)
+        .filter((choice) => injuriesClear && choice.ev >= 0.05 && choice.ev <= 0.14 && choice.gap >= 0.04)
         .sort((a, b) => b.ev - a.ev)[0];
       seen.add(id);
       if (!play) {
         skipped += 1;
-        note = `${label} was priced and simulated. The return was not high enough. No bet.`;
+        note = injuriesClear
+          ? `${label} was priced and simulated. The return was not high enough. No bet.`
+          : `${label} was priced and simulated, but a complete clear injury report was not available. No bet.`;
         continue;
       }
       const stake = paperStake(bankrollOf(book.tickets), bookOpen(book.tickets, "best-value"), play.model, play.american);

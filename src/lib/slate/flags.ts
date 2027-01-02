@@ -73,6 +73,7 @@ function pricedSide(
 }
 
 export function gameFlags(game: SlateGame, sim: SimResult): SideFlag[] {
+  if (reportOpen(game.injuries)) return [];
   return sideQuotes(game, sim).filter((flag) => {
     const fairChance = Number(flag.detail.match(/fair ([\d.]+)%/)?.[1] ?? NaN) / 100;
     return flag.ev >= EDGE && flag.model - fairChance >= EDGE;
@@ -80,7 +81,8 @@ export function gameFlags(game: SlateGame, sim: SimResult): SideFlag[] {
 }
 
 export function sideQuotes(game: SlateGame, sim: SimResult): SideFlag[] {
-  if (game.state !== "pre" || reportOpen(game.injuries)) return [];
+  if (game.state !== "pre") return [];
+  const injuryReportOpen = reportOpen(game.injuries);
   if (!game.mlHome && !game.mlAway && !game.spreadPriceHome && !game.overPrice) return [];
   const n = sim.n;
   const out: SideFlag[] = [];
@@ -93,6 +95,7 @@ export function sideQuotes(game: SlateGame, sim: SimResult): SideFlag[] {
   add(pricedSide("total-under", `Under ${game.total ?? ""} · ${game.awayAbbr} @ ${game.homeAbbr}`, sim.under / n, fair(game.underPrice, game.overPrice), game.underPrice));
   add(pricedSide("ml-home", `${game.homeAbbr} moneyline`, sim.homeWins / n, fair(game.mlHome, game.mlAway), game.mlHome));
   add(pricedSide("ml-away", `${game.awayAbbr} moneyline`, sim.awayWins / n, fair(game.mlAway, game.mlHome), game.mlAway));
+  if (injuryReportOpen) for (const flag of out) flag.favorite = false;
   return out;
 }
 

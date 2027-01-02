@@ -2,6 +2,7 @@ import { simulateTennis, type TennisTour } from "@/lib/sim/tennis";
 import { playerRate, servePoint as pointOnServe, type Surface } from "@/lib/sim/tennis-book";
 import type { TennisRow } from "@/lib/slate/tennis";
 import { loadWtaHistory, womanForm } from "@/lib/slate/wta-history";
+import { loadMenItfHistory, menItfForm } from "@/lib/slate/itf-history";
 
 type Json = Record<string, unknown>;
 
@@ -136,17 +137,16 @@ function rowOf(match: Listed, left: Rated | null, right: Rated | null): TennisRo
   const chartA = surface ? playerRate(match.a, surface, tour) : null;
   const chartB = surface ? playerRate(match.b, surface, tour) : null;
   const charted = Boolean(chartA?.usable && chartB?.usable);
+  const formA = women && surface ? womanForm(match.a, surface) : !women && surface ? menItfForm(match.a, surface) : null;
+  const formB = women && surface ? womanForm(match.b, surface) : !women && surface ? menItfForm(match.b, surface) : null;
   const blocks: string[] = [];
   if (!charted) {
-    const hers = women && surface ? womanForm(match.a, surface) : null;
-    const theirs = women && surface ? womanForm(match.b, surface) : null;
-    const thin = !women
-      ? "Men's ITF results are not on the women's feed. A UTR number is not a match history."
-      : !hers || !theirs
-        ? "No finished match for one of these players since November 15."
-        : hers.played < 4 || theirs.played < 4
-          ? `Only ${Math.min(hers.played, theirs.played)} finished ${surface.toLowerCase()} matches since November 15.`
-          : "The result record is not serve and return points, so it is not a win probability.";
+    const tourLabel = women ? "women ITF" : "men ITF";
+    const thin = !formA || !formB
+      ? `No usable ${tourLabel} result history for both players since November 15. UTR is not used as a match history.`
+      : Math.min(formA.played, formB.played) < 4
+        ? `Only ${Math.min(formA.played, formB.played)} finished ${surface?.toLowerCase() ?? "surface"} matches for the less-active player since November 15.`
+        : "Recent results provide context only; they are not serve and return points or a win probability.";
     blocks.unshift(thin);
   }
   if (!surface) blocks.push("Surface is not known.");
@@ -170,13 +170,9 @@ function rowOf(match: Listed, left: Rated | null, right: Rated | null): TennisRo
   const pickB = b.edge != null && (a.edge == null || b.edge > a.edge);
   const chosen = pickB ? b : a;
   if (chosen.edge != null && chosen.edge > 0.15) blocks.push("That gap against the ask is too large to trust without a second price.");
-  const hers = women && surface ? womanForm(match.a, surface) : null;
-  const theirs = women && surface ? womanForm(match.b, surface) : null;
-  const read = !women
-    ? "Men's ITF is not in the women's result feed. UTR is not used as a win probability."
-    : hers && theirs
-      ? `${hers.line} Opponent: ${theirs.line} Serve and return points are not in that feed.`
-      : "No finished women's matches for this pair since November 15. A UTR gap is not a substitute.";
+  const read = formA && formB
+    ? `${formA.line} Opponent: ${formB.line} Results are context only; the model still requires charted serve and return points.`
+    : `No usable ${women ? "women ITF" : "men ITF"} result history for both players since November 15. UTR is not used as a win probability.`;
   return {
     tour: tourName,
     player: match.a,
@@ -202,7 +198,7 @@ function rowOf(match: Listed, left: Rated | null, right: Rated | null): TennisRo
 }
 
 export async function loadLower(): Promise<TennisRow[]> {
-  await loadWtaHistory().catch(() => undefined);
+  await Promise.all([loadWtaHistory().catch(() => undefined), loadMenItfHistory().catch(() => undefined)]);
   const found = (await Promise.all(["M15", "W15", "M25", "W25", "W35", "W50", "W75", "UTR"].map(search))).flat();
   const seen = new Set<string>();
   const matches = found.filter((match) => {

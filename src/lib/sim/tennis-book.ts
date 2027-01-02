@@ -196,8 +196,22 @@ function touch(tour: TennisTour, player: string, surface: Surface): Agg {
   return created;
 }
 
+function resolvePlayerName(name: string): string | undefined {
+  const exact = names.get(norm(name));
+  if (exact) return exact;
+  const wanted = norm(name).split(" ").filter(Boolean);
+  if (wanted.length < 2) return undefined;
+  const surname = wanted[wanted.length - 1];
+  const initial = wanted[0]?.[0];
+  const candidates = [...names.entries()].filter(([key]) => {
+    const parts = key.split(" ").filter(Boolean);
+    return parts.length >= 2 && parts[parts.length - 1] === surname && parts[0]?.[0] === initial;
+  });
+  return candidates.length === 1 ? candidates[0]?.[1] : undefined;
+}
+
 export function playerRate(name: string, surface: Surface, tour: TennisTour, now = Date.now()): PlayerRate | null {
-  const canonical = names.get(norm(name));
+  const canonical = resolvePlayerName(name);
   if (!canonical) return null;
   const agg = aggs.get(`${tour}|${norm(canonical)}|${surface}`);
   if (!agg || agg.servePts < 40 || agg.retPts < 40) return null;

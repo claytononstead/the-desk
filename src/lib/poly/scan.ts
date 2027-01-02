@@ -1,10 +1,12 @@
 import { NBA_TEAMS, NFL_TEAMS } from "@/lib/sim/data";
 import { simulateNba } from "@/lib/sim/nba";
+import { stableHash } from "@/lib/sim/rng";
 import { simulateNfl } from "@/lib/sim/nfl";
 import type { PlayerInput, SideInput } from "@/lib/sim/types";
 import { buildCollege, type CollegeGame } from "@/lib/slate/ncaab";
-import { confidentPlay, type Candidate, type Play, type SportId } from "./filter";
-import { savePrediction } from "@/lib/worker/store";
+import { confidentPlay, recommendationBlockReason, type Candidate, type Play, type SportId } from "./filter";
+import { readMarketMovements, readSettledCalibration, savePrediction } from "@/lib/worker/store";
+import { calibrate, type SettledCall } from "@/lib/desk/calibrate";
 
 export type Watched = {
   id: string;
@@ -12,6 +14,7 @@ export type Watched = {
   title: string;
   ask: number;
   model: number;
+  reason: string;
 };
 
 export type EdgeBoard = {
@@ -20,6 +23,7 @@ export type EdgeBoard = {
   waiting: number;
   plays: Play[];
   watched: Watched[];
+  movements: { id: string; sport: string; title: string; previousAsk: number; currentAsk: number; moveCents: number; edgeNowCents: number; edgeGone: boolean; observedAt: string }[];
   note: string;
 };
 
@@ -62,6 +66,7 @@ const OPEN = /questionable|day[- ]to[- ]day|game[- ]time/i;
 const OUT = /out|doubtful/i;
 
 let cache: { at: number; board: EdgeBoard } | null = null;
+let calibrationRows: SettledCall[] = [];
 
 function etDay(now = Date.now()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -104,6 +109,9 @@ function keepQuote(market: Json): Quote | null {
   const ask = num(market.bestAsk);
   const bid = num(market.bestBid);
   if (!outcomes.length || ask == null || bid == null) return null;
+  // Reject malformed, crossed, or illiquid books. Require a live bid and
+  // cap the quoted spread at ten cents before treating the ask as actionable.
+  if (!(bid > 0 && ask > bid && ask < 1) || ask - bid > 0.10) return null;
   return { type, line: num(market.line), question: String(market.question ?? ""), outcomes, ask, bid };
 }
 
@@ -278,6 +286,12 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
   const plays: Play[] = [];
   const watched: Watched[] = [];
   const notes: string[] = [];
+  try {
+    calibrationRows = await readSettledCalibration();
+  } catch {
+    calibrationRows = [];
+    notes.push("Historical calibration data unavailable; raw model probabilities are being used.");
+  }
   let nbaEvents: EventCard[] = [];
   let nflEvents: EventCard[] = [];
   let cbbEvents: EventCard[] = [];
@@ -289,9 +303,9 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
   try {
     nflEvents = await eventsFor("nfl", "nfl", day);
   } catch {
-    notes.push("No NFL contracts on today's slate.");
+    notes.push("No NFL markets were posted on today's Polymarket slate.");
   }
-  if (!nflEvents.length && !notes.some((note) => note.includes("NFL"))) notes.push("No NFL games on today's slate.");
+  if (!nflEvents.length && !notes.some((note) => note.includes("NFL"))) notes.push("No NFL markets were posted on today's Polymarket slate.");
   let cbbNews = false;
   try {
     cbbEvents = await eventsFor("ncaa-basketball", "cbb", day);
@@ -328,18 +342,41 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
     }
   }
   const stamp = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(Date.now());
-  for (const event of nbaEvents) await scorePro(event, "nba", nbaHurt, stamp, plays, watched, waiting, checked, notes);
-  for (const event of nflEvents) await scorePro(event, "nfl", nflHurt, stamp, plays, watched, waiting, checked, notes);
+  for (const event of nbaEvents) {
+    try {
+      await scorePro(event, "nba", nbaHurt, stamp, plays, watched, waiting, checked, notes);
+    } catch (err) {
+      notes.push(event.title + ": NBA scoring failed: " + (err instanceof Error ? err.message : String(err)));
+    }
+  }
+  for (const event of nflEvents) {
+    try {
+      await scorePro(event, "nfl", nflHurt, stamp, plays, watched, waiting, checked, notes);
+    } catch (err) {
+      notes.push(event.title + ": NFL scoring failed: " + (err instanceof Error ? err.message : String(err)));
+    }
+  }
   if (cbbNews) {
-    for (const event of cbbEvents) await scoreCollege(event, college, stamp, plays, watched, waiting, checked);
+    for (const event of cbbEvents) {
+      try {
+        await scoreCollege(event, college, stamp, plays, watched, waiting, checked);
+      } catch (err) {
+        notes.push(event.title + ": college scoring failed: " + (err instanceof Error ? err.message : String(err)));
+      }
+    }
+  }
+  if (nflEvents.length && !plays.some((play) => play.sport === "nfl")) {
+    notes.push(`NFL: ${nflEvents.length} market game(s) were checked; no candidate cleared the model, injury, price, and edge filters.`);
   }
   plays.sort((a, b) => b.fairCents - b.askCents - (a.fairCents - a.askCents));
+  const movements = await readMarketMovements().catch(() => []);
   const board: EdgeBoard = {
     fetchedAt: new Date().toISOString(),
     checked: checked.n,
     waiting: waiting.n,
     plays,
     watched,
+    movements,
     note: notes.filter((item, index) => notes.indexOf(item) === index).join(" "),
   };
   cache = { at: Date.now(), board };
@@ -388,29 +425,104 @@ if (openPlayers.length) {
     notes.push(`${event.title} has no rating.`);
     return;
   }
+  const moneylineQuote = closest(event.quotes, "moneyline");
   const spreadQuote = closest(event.quotes, "spreads");
   const totalQuote = closest(event.quotes, "totals");
   const homeSpread = homeLine(spreadQuote, event);
+  const needsSimulation =
+    moneylineQuote != null ||
+    (spreadQuote != null && homeSpread != null) ||
+    totalQuote?.line != null;
+  if (!needsSimulation) return;
+
   const sim =
-  sport === "nba"
-    ? simulateNba({
-        home,
-        away,
-        n: 10000,
-        seed: seedOf(event.slug),
-        homeField: true,
-        spread: homeSpread,
-        totalLine: totalQuote?.line ?? null,
-      })
-    : simulateNfl({
-        home,
-        away,
-        n: 10000,
-        seed: seedOf(event.slug),
-        homeField: true,
-        spread: homeSpread,
-        totalLine: totalQuote?.line ?? null,
-      });
+    sport === "nba"
+      ? simulateNba({
+          home,
+          away,
+          n: 10000,
+          seed: seedOf(event.slug),
+          homeField: true,
+          spread: homeSpread,
+          totalLine: totalQuote?.line ?? null,
+        })
+      : simulateNfl({
+          home,
+          away,
+          n: 10000,
+          seed: seedOf(event.slug),
+          homeField: true,
+          spread: homeSpread,
+          totalLine: totalQuote?.line ?? null,
+        });
+
+  const affectedPlayers = [...away.players, ...home.players].filter((player) => player.availability !== "in");
+  let injuryImpactNote = "";
+  if (affectedPlayers.length) {
+    const healthyHome = { ...home, players: home.players.map((player) => ({ ...player, availability: "in" as const })) };
+    const healthyAway = { ...away, players: away.players.map((player) => ({ ...player, availability: "in" as const })) };
+    const healthySim = sport === "nba"
+      ? simulateNba({ home: healthyHome, away: healthyAway, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null })
+      : simulateNfl({ home: healthyHome, away: healthyAway, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null });
+    const adjustedWin = sim.homeWins / Math.max(1, sim.n - sim.ties);
+    const healthyWin = healthySim.homeWins / Math.max(1, healthySim.n - healthySim.ties);
+    const delta = (adjustedWin - healthyWin) * 100;
+    const names = affectedPlayers.map((player) => player.name + (player.availability === "out" ? " out" : " questionable")).join(", ");
+    injuryImpactNote = ` Model-only injury estimate: ${names}; ${home.label} win chance ${Math.round(healthyWin * 100)}% with all players available vs ${Math.round(adjustedWin * 100)}% with current tags (${delta >= 0 ? "+" : ""}${delta.toFixed(1)} percentage points). This is a counterfactual from the current player priors, not a validated on/off estimate.`;
+  }
+
+  const base: Partial<Candidate> = {
+    sport,
+    hours,
+    reportOpen,
+    newsOk,
+    prop: false,
+    questionableProp: false,
+    blowoutProp: false,
+    combo: false,
+    verified:
+      "Injuries checked " + stamp + " ET. " +
+      (newsOk ? "Injury feed available." : "Injury feed unavailable."),
+    support: event.title,
+  };
+
+  const spreadDecisions = sim.n - sim.spreadPush;
+  const winDecisions = sim.n - sim.ties;
+  const coverOf = (name: string): number => {
+    const side = sideOf(name, event);
+    if (!side || spreadDecisions <= 0) return Number.NaN;
+    return side === "home"
+      ? sim.homeCover / spreadDecisions
+      : sim.awayCover / spreadDecisions;
+  };
+  const winOf = (name: string): number => {
+    const side = sideOf(name, event);
+    if (!side || winDecisions <= 0) return Number.NaN;
+    return side === "home"
+      ? sim.homeWins / winDecisions
+      : sim.awayWins / winDecisions;
+  };
+  const scoreLine =
+    "Simulation projected " + home.label + " " + sim.meanHome.toFixed(1) +
+    " – " + away.label + " " + sim.meanAway.toFixed(1) + "." + injuryImpactNote;
+
+  if (moneylineQuote) {
+    await offerPair(
+      plays,
+      watched,
+      waiting,
+      checked,
+      base,
+      moneylineQuote,
+      [
+        { name: moneylineQuote.outcomes[0] ?? "", model: winOf(moneylineQuote.outcomes[0] ?? ""), kind: "ml", support: scoreLine, win: winOf(moneylineQuote.outcomes[0] ?? ""), cover: null },
+        { name: moneylineQuote.outcomes[1] ?? "", model: winOf(moneylineQuote.outcomes[1] ?? ""), kind: "ml", support: scoreLine, win: winOf(moneylineQuote.outcomes[1] ?? ""), cover: null },
+      ],
+      scoreLine,
+      event,
+    );
+  }
+
   if (spreadQuote && homeSpread != null) {
    await offerPair(
       plays,
@@ -428,11 +540,10 @@ if (openPlayers.length) {
     );
   }
   if (totalQuote?.line != null) {
-const projected = sim.meanAway + sim.meanHome;
-const shown = projected;
-const totalDecisions = sim.over + sim.under;
-const over = totalDecisions > 0 ? sim.over / totalDecisions : 0.5;
-    const totalLine = `Simulation projected total ${shown.toFixed(1)} against market line ${totalQuote.line}.`;
+    const projected = sim.meanAway + sim.meanHome;
+    const totalDecisions = sim.n - sim.totalPush;
+    const over = totalDecisions > 0 ? sim.over / totalDecisions : Number.NaN;
+    const totalLine = `Simulation projected total ${projected.toFixed(1)} against market line ${totalQuote.line}.`;
    await offerPair(
       plays,
       watched,
@@ -470,12 +581,14 @@ async function offerPair(
     const bid = index === 0 ? quote.bid : 1 - quote.ask;
     const laying = side.kind === "spread" && (side.line ?? 0) < 0;
     const marquee = (side.kind === "ml" && ask >= 0.68) || (laying && ask >= 0.55);
-    const model = side.model;
+    const market =
+      side.kind === "ml" ? "moneyline" :
+      side.kind === "spread" ? "spread" : "total";
+    const raw = side.model;
+    const calibration = calibrate(raw, base.sport ?? "nba", market, calibrationRows);
+    const model = calibration.probability;
     const game = `${event.awayAbbr} @ ${event.homeAbbr}`;
     const title = sideName(side.name, side.kind, side.line ?? null, game);
-    const market =
-  side.kind === "ml" ? "moneyline" :
-  side.kind === "spread" ? "spread" : "total";
 const predictionSide =
   side.kind === "over" || side.kind === "under"
     ? side.kind
@@ -484,12 +597,10 @@ if (!predictionSide) continue;
 const line = side.line ?? null;
 const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:${line === null ? "none" : line}`;
     const sims = base.sport === "nba" ? 10000 : base.sport === "nfl" ? 10000 : 0;
-    const raw = side.model;
     const method =
       sims === 0
-        ? "Not a simulation. College is a normal curve, standard deviation 11, around the record margin. Nothing here was fit to old bets."
-        : `${sims} sims. Ratings are season-to-date through Dec 27, 2026. ${Math.round(raw * 100)}% is the sim. It is not pulled toward 50%. It changes only after this sport and market have settled results.`;
-    watched.push({ id, sport: (base.sport ?? "nba") as SportId, title, ask, model });
+        ? `Not a simulation. College is a normal curve, standard deviation 11, around the record margin. ${calibration.note}`
+        : `${sims} sims. Ratings are season-to-date through Dec 27, 2026. Raw sim ${Math.round(raw * 100)}%. ${calibration.note}`;
         const candidate: Candidate = {
       ...(base as Candidate),
       id,
@@ -499,7 +610,10 @@ const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:$
       model,
       marquee,
       haircut: base.reportOpen ? 0.05 : 0.02,
-      support: side.support || edgeLine,
+      support:
+        base.sport === "cbb" && side.kind === "ml"
+          ? `${side.support || edgeLine} ${side.name}: record model ${Math.round(model * 100)}%; market ask ${Math.round(ask * 100)}¢; raw gap ${Math.round((model - ask) * 100)}¢ before fees or slippage.`
+          : side.support || edgeLine,
       edgeLine: `One probability: ${Math.round(model * 100)}%. It is the sim, not a haircut toward 50%.`,
       kill: loseLine(side, event),
       win: side.win ?? null,
@@ -515,6 +629,19 @@ const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:$
         : null,
     };
 
+    const eligible = confidentPlay(candidate);
+    if (!eligible) {
+      watched.push({
+        id,
+        sport: (base.sport ?? "nba") as SportId,
+        title,
+        ask,
+        model,
+        reason: recommendationBlockReason(candidate) ??
+          "Did not clear every recommendation and risk filter. Research only, not a bet.",
+      });
+    }
+
     await savePrediction({
       id,
       eventId: event.slug,
@@ -525,8 +652,10 @@ const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:$
       line,
       title,
       modelProbability: model,
+      rawModelProbability: raw,
       marketPrice: ask,
-      recommended: Boolean(confidentPlay(candidate)),
+      marketBid: bid,
+      recommended: Boolean(eligible),
       eventStart: event.start,
       awayTeam: event.awayName,
       homeTeam: event.homeName,
@@ -605,7 +734,7 @@ function lineFor(_quote: Quote, name: string, event: EventCard, homeSpread: numb
 }
 
 function seedOf(slug: string): number {
-  return slug.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0) || 1;
+  return stableHash(`polymarket:${slug}`);
 }
 
 function school(a: string, b: string): boolean {

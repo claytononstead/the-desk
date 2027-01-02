@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { DATA_AS_OF, NBA_TEAMS, NFL_TEAMS } from "@/lib/sim/data";
+import { DATA_AS_OF, NBA_TEAMS, NFL_TEAMS, nbaRatingsFresh } from "@/lib/sim/data";
 import { simulateNba } from "@/lib/sim/nba";
 import { simulateNfl } from "@/lib/sim/nfl";
 import type {
@@ -147,7 +147,7 @@ export function Desk() {
   }, [awayId, sport]);
 
   const same = homeId !== "" && homeId === awayId;
-  const ready = Boolean(home && away && !same);
+  const ready = Boolean(home && away && !same && (sport !== "nba" || nbaRatingsFresh()));
 
   function switchSport(next: Sport) {
     if (next === sport) return;
@@ -173,6 +173,10 @@ export function Desk() {
   }
 
   function run(nextSeed?: number) {
+    if (sport === "nba" && !nbaRatingsFresh()) {
+      setError("NBA ratings are stale. Refresh the team data before running this simulation.");
+      return;
+    }
     if (!home || !away || same) {
       setError("Pick two different teams before the first run.");
       return;

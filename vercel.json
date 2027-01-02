@@ -1,5 +1,12 @@
-
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "*": false,
+      "main": false,
+      "feature/desk-reliability-performance": true
+    }
+  },
   "installCommand": "npm install --omit=dev --no-audit --no-fund",
   "buildCommand": "npm run build",
   "schedules": {

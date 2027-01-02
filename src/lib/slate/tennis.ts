@@ -303,7 +303,7 @@ export async function buildTennis(): Promise<TennisSlate> {
   const slate: TennisSlate = {
     fetchedAt: new Date().toISOString(),
     source: "ESPN rankings and Polymarket asks",
-    note: "Match winners only. A missing serve sample is not a probability. ITF and UTR without those points are not bets. Spreads are not on this board.",
+    note: "Match winners only. A missing serve sample is not a probability. Lower-level men's ITF recent form uses the optional Cito results feed (set CITO_API_KEY); without it, those matches remain pass-only. ITF and UTR without charted serve and return points are not bets. Spreads are not on this board.",
     events: unique,
     rows: [...scheduled, ...lower],
   };

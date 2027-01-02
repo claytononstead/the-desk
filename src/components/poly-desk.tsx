@@ -139,6 +139,38 @@ export function PolyDesk({ sport, bankroll }: { sport: DeskSport; bankroll: numb
           )}
         </div>
       ) : null}
+      {sport !== "nhl" && board?.movements.some((row) => row.sport === sport) ? (
+        <div className="mt-6">
+          <h2 className="font-mono text-xs uppercase tracking-widest text-muted">Market movement · 2¢ or more</h2>
+          <p className="mt-1 text-xs text-muted">Observed pregame price changes. The original model is held fixed; alerts flag when the remaining edge falls below 5¢.</p>
+          <div className="mt-3 flex flex-col gap-2">
+            {board.movements.filter((row) => row.sport === sport).slice(0, 5).map((row) => (
+              <div key={row.id} className="rounded-lg border border-line bg-surface px-3 py-3">
+                <p className="text-sm font-medium text-ink">{row.title}</p>
+                <p className="mt-1 text-xs text-muted">
+                  Ask moved {row.moveCents > 0 ? "up" : "down"} {Math.abs(row.moveCents)}¢ · {Math.round(row.previousAsk * 100)}¢ → {Math.round(row.currentAsk * 100)}¢ · remaining edge {row.edgeNowCents > 0 ? "+" : ""}{row.edgeNowCents}¢
+                </p>
+                {row.edgeGone ? <p className="mt-1 text-xs text-rocco">Edge alert: below the 5¢ minimum. Recheck price; this is no longer an eligible entry.</p> : <p className="mt-1 text-xs text-muted">Edge remains above the 5¢ minimum at the last saved model probability.</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {sport !== "nhl" && board?.watched.some((row) => row.sport === sport) ? (
+        <div className="mt-6">
+          <h2 className="font-mono text-xs uppercase tracking-widest text-muted">Research only · not bets</h2>
+          <p className="mt-1 text-xs text-muted">These markets were checked but did not pass all recommendation safeguards.</p>
+          <div className="mt-3 flex flex-col gap-2">
+            {board.watched.filter((row) => row.sport === sport).slice(0, 6).map((row) => (
+              <div key={row.id} className="rounded-lg border border-line bg-surface px-3 py-3">
+                <p className="text-sm font-medium text-ink">{row.title}</p>
+                <p className="mt-1 text-xs text-muted">Market ask {Math.round(row.ask * 100)}¢ · model {Math.round(row.model * 100)}%</p>
+                <p className="mt-1 text-xs text-ada">{row.reason}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { quarterKelly } from "@/lib/slate/stake";
 export const PAPER_START = 1000;
 export const PAPER_MAX_BET = 20;
 export const PAPER_MAX_OPEN = 0.1;
+export const PAPER_COMBINED_MAX_OPEN = PAPER_START * PAPER_MAX_OPEN;
 
 export const PAPER_BOOKS = [
   { id: "most-likely", title: "Most likely" },
@@ -31,10 +32,10 @@ export type PaperBet = {
   profit: number | null;
 };
 
-export function paperStake(bankroll: number, open: number, model: number, american: number): number {
+export function paperStake(bankroll: number, open: number, model: number, american: number, combinedOpen = 0): number {
   const fraction = quarterKelly(model, american);
   if (!(fraction > 0) || !(bankroll > 0)) return 0;
-  const room = bankroll * PAPER_MAX_OPEN - open;
+  const room = Math.min(bankroll * PAPER_MAX_OPEN - open, PAPER_COMBINED_MAX_OPEN - combinedOpen);
   const dollars = Math.min(PAPER_MAX_BET, fraction * bankroll, room);
   if (!(dollars >= 1)) return 0;
   return Math.round(dollars * 100) / 100;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { isHeavyFavorite } from "@/lib/desk/price";
+import { devigPair, isHeavyFavorite, parseAmerican, toDecimal } from "@/lib/desk/price";
 import { loadCollege } from "@/lib/slate/server";
+import { recordPredictionHistory } from "@/lib/worker/server";
 import { waitNote } from "@/lib/slate/stake";
 import type { CollegeGame, CollegeSlate } from "@/lib/slate/ncaab";
 
@@ -63,7 +64,29 @@ export function CollegeBoard() {
     let stop = false;
     void loadCollege()
       .then((next) => {
-        if (!stop) setSlate(next);
+        if (stop) return;
+        setSlate(next);
+        const rows = next.games.flatMap((game) => {
+          if (game.state !== "pre" || !game.eventStart || !Number.isFinite(Date.parse(game.eventStart)) || game.homeWin == null) return [];
+          const homeAmerican = parseAmerican(game.mlHome);
+          const awayAmerican = parseAmerican(game.mlAway);
+          if (homeAmerican == null || awayAmerican == null) return [];
+          const fairHome = devigPair(homeAmerican, awayAmerican).fairA;
+          const sides = [
+            { side: "home" as const, model: game.homeWin, american: homeAmerican, fair: fairHome },
+            { side: "away" as const, model: 1 - game.homeWin, american: awayAmerican, fair: 1 - fairHome },
+          ];
+          return sides.map((row) => ({
+            id: "cbb:" + game.id + ":moneyline:" + row.side,
+            eventId: game.id, sport: "cbb", game: game.away + " @ " + game.home,
+            market: "moneyline", side: row.side, line: null,
+            title: (row.side === "home" ? game.home : game.away) + " moneyline · " + game.away + " @ " + game.home,
+            modelProbability: row.model, marketPrice: row.fair,
+            recommended: row.model * toDecimal(row.american) - 1 >= 0.05 && row.model * toDecimal(row.american) - 1 <= 0.14 && row.model - row.fair >= 0.04,
+            eventStart: game.eventStart, awayTeam: game.away, homeTeam: game.home,
+          }));
+        });
+        if (rows.length) void recordPredictionHistory({ data: { rows } }).catch(() => undefined);
       })
       .catch((err: unknown) => {
         if (!stop) setError(err instanceof Error ? err.message : "College did not load.");

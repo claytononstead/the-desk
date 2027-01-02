@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
-import { scanProps, type PropCall, type PropPick } from "@/lib/desk/prop-rank";
+import { PROP_SIMULATIONS, scanProps, type PropCall, type PropPick } from "@/lib/desk/prop-rank";
+import { buildNflPropPicks, type NflGameLog, type NflPropPick } from "@/lib/desk/nfl-prop-rank";
 import { NBA_TEAMS } from "@/lib/sim/data";
 import { simulateNba } from "@/lib/sim/nba";
 import type { PlayerInput, SideInput } from "@/lib/sim/types";
 import type { SlateGame } from "@/lib/slate/build";
-import { loadCard, loadLogs, loadSlate } from "@/lib/slate/server";
+import { loadCard, loadLogs, loadNflLogs, loadSlate } from "@/lib/slate/server";
 
 const WATCH = "desk-prop-watch-v1";
+function seedForGame(id: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < id.length; index += 1) {
+    hash = Math.imul(hash ^ id.charCodeAt(index), 16777619);
+  }
+  return hash >>> 0;
+}
 const CALLS = "desk-prop-calls-v1";
 
 type Watch = { id: string; price: string; title: string; dead: boolean };
@@ -57,6 +65,8 @@ function playerInput(player: { name: string; pos: string; ppg: number; rpg: numb
 
 export function PropBoard() {
   const [picks, setPicks] = useState<PropPick[]>([]);
+  const [nflPicks, setNflPicks] = useState<NflPropPick[]>([]);
+  const [nflNote, setNflNote] = useState("Checking NFL player props.");
   const [left, setLeft] = useState<Watch[]>([]);
   const [logs, setLogs] = useState<Record<string, LogRow[]>>({});
   const [note, setNote] = useState("Checking props.");
@@ -64,6 +74,55 @@ export function PropBoard() {
   useEffect(() => {
     let stop = false;
     void (async () => {
+      void (async () => {
+        try {
+          // NFL props use actual named-player game logs, not the generic role priors
+          // used by the team-level NFL game simulator.
+          try {
+            const nflSlate = await loadSlate({ data: { sport: "nfl" } });
+            const nflGames = nflSlate.games.filter((game) => game.state === "pre");
+            const nflCards = await Promise.all(nflGames.map(async (game) => {
+              try {
+                const card = await loadCard({
+                  data: {
+                    sport: "nfl",
+                    eventId: game.id,
+                    homeId: game.homeId,
+                    awayId: game.awayId,
+                    homeAbbr: game.homeAbbr,
+                    awayAbbr: game.awayAbbr,
+                  },
+                });
+                return { game, card };
+              } catch {
+                return null;
+              }
+            }));
+            const nflIds = [...new Set(
+              nflCards.filter((item) => item !== null)
+                .flatMap((item) => item.card.pack.markets.flatMap((market) => market.players.map((player) => player.id)))
+                .filter(Boolean),
+            )].slice(0, 60);
+            const nflLogs: Record<string, NflGameLog[]> = nflIds.length ? await loadNflLogs({ data: { ids: nflIds } }).catch(() => ({})) : {};
+            const nflRanked: NflPropPick[] = [];
+            for (const item of nflCards) {
+              if (!item) continue;
+              nflRanked.push(...buildNflPropPicks(item.game.id, item.card.pack.markets, nflLogs));
+            }
+            nflRanked.sort((a, b) => b.edge - a.edge);
+            if (!stop) {
+              setNflPicks(nflRanked.slice(0, 5));
+              setNflNote(nflRanked.length ? "" : "No NFL prop cleared the game-log sample, two-sided price, market-edge, and expected-value filters. Missing or ambiguous player logs remain passes.");
+            }
+          } catch {
+            if (!stop) setNflNote("NFL prop data did not load. No NFL props were recommended.");
+          }
+  
+        } catch {
+          if (!stop) setNflNote("NFL prop data did not load. No NFL props were recommended.");
+        }
+      })();
+
       try {
         const slate = await loadSlate({ data: { sport: "nba" } });
         const games = slate.games.filter((game) => game.state === "pre");
@@ -123,8 +182,8 @@ if (!stop) setLogs(recentLogs);
     const sim = simulateNba({
       home,
       away,
-      n: 500,
-      seed: 20261231,
+      n: PROP_SIMULATIONS,
+      seed: seedForGame(game.id),
       homeField: true,
       spread: game.spreadHome == null ? null : Number(game.spreadHome),
       totalLine: game.total == null ? null : Number(game.total),
@@ -163,8 +222,7 @@ if (!stop) setLogs(recentLogs);
           setLeft(pulled);
           setNote(top.length ? "" : "No prop book is posted for these games yet.");
         }
-        
-        
+
       } catch (err) {
         if (!stop) setNote(err instanceof Error ? err.message : "Props did not load.");
       }
@@ -211,7 +269,7 @@ if (!stop) setLogs(recentLogs);
               <Cell label="Per $100" value={`+$${Math.round(pick.profitPer100)}`} good />
               <Cell label="Dead past" value={pick.deadPrice} />
             </div>
-            <p className="mt-3 text-xs text-muted">Distribution of 600 draws. Green is over the line. Red is under. The mark is the line.</p>
+            <p className="mt-3 text-xs text-muted">Distribution of {pick.draws.toLocaleString()} draws. Green is over the line. Red is under. The mark is the line.</p>
             <SpreadChart bins={pick.bins} binMax={pick.binMax} line={pick.line} />
             <p className="mt-1 text-sm text-ink">
               Mean {pick.projection.toFixed(1)} against {pick.line} is not the chance. {Math.round(pick.overShare * 100)}% of the draws finished over. {Math.round((1 - pick.overShare) * 100)}% finished under.
@@ -234,6 +292,27 @@ if (!stop) setLogs(recentLogs);
           </li>
         ))}
       </ol>
+      <div className="mt-5 border-t border-line pt-4">
+        <h3 className="font-mono text-xs uppercase tracking-widest text-ink">NFL player props</h3>
+        <p className="mt-1 text-xs text-muted">Uses named-player ESPN game logs and matched two-sided prop prices. Estimates are shrunk toward the no-vig market; they are screening signals, not calibrated probabilities.</p>
+        {nflNote ? <p className="mt-2 text-sm text-ink">{nflNote}</p> : null}
+        {nflPicks.map((pick, index) => (
+          <div key={pick.id} className="mt-3 rounded-lg border border-line bg-bg p-3">
+            <p className="text-base font-medium text-ink">{index + 1}. {pick.player} {pick.side} {pick.line} {pick.market.toLowerCase()}</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <Cell label="Price" value={pick.price} />
+              <Cell label="Screening estimate" value={`${Math.round(pick.probability * 100)}%`} />
+              <Cell label="No-vig market" value={`${Math.round(pick.marketProbability * 100)}%`} />
+              <Cell label="Edge" value={`+${(pick.edge * 100).toFixed(1)} pts`} good />
+              <Cell label="Projection" value={pick.projection.toFixed(1)} />
+              <Cell label="Recent sample" value={`${pick.sample} games · ${Math.round(pick.recentHitRate * 100)}% hit`} />
+              <Cell label="EV per $100" value={`+${pick.evPer100.toFixed(0)}`} />
+              <Cell label="Fair price" value={pick.fairPrice} />
+            </div>
+            <p className="mt-2 text-xs text-muted">{pick.note}</p>
+          </div>
+        ))}
+      </div>
       {left.length > 0 ? (
         <div className="mt-3">
           {left.map((row) => (

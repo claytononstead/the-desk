@@ -1,8 +1,26 @@
-import { devigPair, formatAmerican, impliedAmerican, parseAmerican, toDecimal } from "@/lib/desk/price";
-import { mulberry32, normal } from "@/lib/sim/rng";
-import { NBA_TEAMS } from "@/lib/sim/data";
+import { devigPair, formatAmerican, parseAmerican, toDecimal } from "@/lib/desk/price";
+import { mulberry32, normal, stableHash } from "@/lib/sim/rng";
+import { NBA_TEAMS, nbaRatingsFresh } from "@/lib/sim/data";
 import type { SimResult } from "@/lib/sim/types";
 import type { PropPack, SlateGame } from "@/lib/slate/build";
+
+export const PROP_SIMULATIONS = 10_000;
+
+/**
+ * Shrink a short recent per-minute sample toward the season baseline.
+ * Recent evidence gains weight as the sample grows, capped to avoid
+ * letting a short hot/cold streak completely replace the season signal.
+ */
+export function blendPerMinuteRate(
+  seasonRate: number,
+  recentRate: number,
+  recentGames: number,
+): number {
+  if (!Number.isFinite(seasonRate) || seasonRate < 0) return 0;
+  if (!Number.isFinite(recentRate) || recentRate < 0 || recentGames <= 0) return seasonRate;
+  const recentWeight = Math.min(0.7, recentGames / (recentGames + 8));
+  return seasonRate * (1 - recentWeight) + recentRate * recentWeight;
+}
 
 export type PropPick = {
   id: string;
@@ -29,6 +47,7 @@ export type PropPick = {
   oppAbbr: string;
   overShare: number;
   athleteId: string;
+  draws: number;
 };
 
 export type PropCall = {
@@ -42,6 +61,9 @@ export type PropCall = {
   contract: number;
   title: string;
   projection: number;
+  avgMinutes: number;
+  blowRate: number;
+  foulRate: number;
   odds: number | null;
   recommended: boolean;
 };
@@ -87,7 +109,7 @@ export function scanProps(
   pack: PropPack,
   recentLogs: Record<string, RecentLog[]> = {},
 ): { picks: PropPick[]; calls: PropCall[] } {
-  if (game.sport !== "nba" || game.state !== "pre") return { picks: [], calls: [] };
+  if (game.sport !== "nba" || game.state !== "pre" || !nbaRatingsFresh()) return { picks: [], calls: [] };
   const leagueOrt = NBA_TEAMS.reduce((sum, team) => sum + team.ortg, 0) / NBA_TEAMS.length;
   const leagueDrtg = NBA_TEAMS.reduce((sum, team) => sum + team.drtg, 0) / NBA_TEAMS.length;
   const leaguePace = NBA_TEAMS.reduce((sum, team) => sum + team.pace, 0) / NBA_TEAMS.length;
@@ -109,7 +131,7 @@ export function scanProps(
       if (!onHome && !onAway) continue;
       const prior = (onHome ? home : away).players.find((row) => row.name.toLowerCase() === player.name.toLowerCase());
       if (!prior) continue;
-      const pair = closestLine(player.lines);
+      const pair = pairTwoSidedLine(player.lines);
       if (!pair) continue;
       const team = onHome ? home : away;
       const opp = onHome ? away : home;
@@ -124,14 +146,16 @@ export function scanProps(
      const role = seasonRole(prior.ppg);
 const base = stat === "PTS" ? prior.ppg : stat === "REB" ? prior.rpg : prior.apg;
 const history = (recentLogs[player.id] ?? []).filter((row) => row.minutes > 0);
+      // Do not publish a prop recommendation from season averages alone.
+      if (history.length < 5) continue;
 
 const recentMinutes = history.length
   ? history.reduce((sum, row) => sum + row.minutes, 0) / history.length
   : role.minutes;
 
-const roleMinutes = history.length
-  ? role.minutes * 0.3 + recentMinutes * 0.7
-  : role.minutes;
+// Recent minutes carry useful role news, but a five-game stretch is noisy.
+// Shrink the recent average toward the season role prior until the sample grows.
+const roleMinutes = blendPerMinuteRate(role.minutes, recentMinutes, history.length);
 
 const weighted = history.reduce(
   (sum, row, index) => {
@@ -151,9 +175,7 @@ const recentRate =
   weighted.minutes > 0 ? weighted.total / weighted.minutes : base / role.minutes;
 
 const seasonRate = base / role.minutes;
-const perMinute = history.length
-  ? 0.50 * seasonRate + 0.50 * recentRate
-  : seasonRate;
+const perMinute = blendPerMinuteRate(seasonRate, recentRate, history.length);
 
 const blowout = blowoutChance(teamWin);
 const foulCut = prior.ppg >= 22 ? 6 : 4;
@@ -164,7 +186,7 @@ const high = Math.min(42, role.role === "starter" && blowout < 0.2 ? roleMinutes
 const pace = (team.pace + opp.pace) / 2 / leaguePace;
       const factor = stat === "PTS" ? pace * (opp.drtg / leagueDrtg) : stat === "REB" ? pace * (leagueOrt / Math.max(100, opp.ortg)) : pace * (team.ortg / leagueOrt);
       const drawn = drawProp({
-        seed: hash(`${game.id}:${prior.name}:${stat}`),
+        seed: stableHash(`${game.id}:${prior.name}:${stat}`),
         line: pair.line,
         perMinute,
         factor,
@@ -201,13 +223,15 @@ foulRate: drawn.foulRate,
         recommended: false,
       };
       calls.push(call);
-      const american = parseAmerican(pair.price);
-      if (american == null) continue;
+      const selectedPrice = side === "over" ? pair.overPrice : pair.underPrice;
+      const otherPrice = side === "over" ? pair.underPrice : pair.overPrice;
+      const american = parseAmerican(selectedPrice);
+      const otherAmerican = parseAmerican(otherPrice);
+      if (american == null || otherAmerican == null) continue;
       const profit = chance * toDecimal(american) - 1;
       if (profit < 0.04 || profit > 0.35) continue;
-      const otherAmerican = parseAmerican(pair.other);
-      if (otherAmerican == null) continue;
-      const gap = chance - devigPair(american, otherAmerican).fairA;
+      const noVig = devigPair(american, otherAmerican);
+      const gap = chance - noVig.fairA;
       if (gap < 0.03) continue;
       call.odds = american;
       call.recommended = true;
@@ -245,6 +269,7 @@ bins: drawn.bins,
         oppAbbr: opp.id,
         overShare: over,
         athleteId: player.id,
+        draws: drawn.draws,
       });
     }
   }
@@ -257,9 +282,6 @@ bins: drawn.bins,
   return { picks: [...best.values()].sort((a, b) => b.profitPer100 * b.probability - a.profitPer100 * a.probability), calls };
 }
 
-function hash(text: string): number {
-  return text.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0) || 1;
-}
 
 function drawProp(input: {
   seed: number;
@@ -281,9 +303,10 @@ function drawProp(input: {
   avgMinutes: number;
   blowRate: number;
   foulRate: number;
+  draws: number;
 } {
   const rand = mulberry32(input.seed);
-  const n = 600;
+  const n = PROP_SIMULATIONS;
  const samples: number[] = [];
 const minuteSamples: number[] = [];
 let blowCount = 0;
@@ -323,24 +346,35 @@ return {
   avgMinutes,
   blowRate: blowCount / n,
   foulRate: foulCount / n,
+  draws: n,
 };
 }
 
-function closestLine(lines: { line: string; price: string | null }[]): { line: number; price: string; other: string } | null {
-  const groups = new Map<number, string[]>();
+export function pairTwoSidedLine(
+  lines: { line: string; price: string | null; side: "over" | "under" | null }[],
+): { line: number; overPrice: string; underPrice: string } | null {
+  const groups = new Map<number, { over: string[]; under: string[] }>();
   for (const row of lines) {
     const line = Number(row.line);
-    if (!Number.isFinite(line) || !row.price || !parseAmerican(row.price)) continue;
-    groups.set(line, [...(groups.get(line) ?? []), row.price]);
+    if (!Number.isFinite(line) || !row.price || parseAmerican(row.price) == null || !row.side) continue;
+    const group = groups.get(line) ?? { over: [], under: [] };
+    group[row.side].push(row.price);
+    groups.set(line, group);
   }
-  let best: { line: number; price: string; other: string; dist: number } | null = null;
+
+  let best: { line: number; overPrice: string; underPrice: string; vig: number } | null = null;
   for (const [line, prices] of groups) {
-    if (prices.length < 2) continue;
-    const ranked = [...prices].sort((a, b) => Math.abs(impliedAmerican(parseAmerican(a)!) - 0.5) - Math.abs(impliedAmerican(parseAmerican(b)!) - 0.5));
-    const worse = impliedAmerican(parseAmerican(ranked[0]!)!) >= impliedAmerican(parseAmerican(ranked[1]!)!) ? ranked[0]! : ranked[1]!;
-    const other = worse === ranked[0] ? ranked[1]! : ranked[0]!;
-    const dist = Math.abs(impliedAmerican(parseAmerican(worse)!) - 0.5);
-    if (!best || dist < best.dist) best = { line, price: worse, other, dist };
+    // A line is usable only when ESPN supplies exactly one quote for each side.
+    // Duplicate quotes are ambiguous without a book identifier and are rejected.
+    if (prices.over.length !== 1 || prices.under.length !== 1) continue;
+    const overPrice = prices.over[0]!;
+    const underPrice = prices.under[0]!;
+    const over = parseAmerican(overPrice);
+    const under = parseAmerican(underPrice);
+    if (over == null || under == null) continue;
+    const vig = devigPair(over, under).vig;
+    if (!Number.isFinite(vig) || vig < 0) continue;
+    if (!best || vig < best.vig) best = { line, overPrice, underPrice, vig };
   }
-  return best ? { line: best.line, price: best.price, other: best.other } : null;
+  return best ? { line: best.line, overPrice: best.overPrice, underPrice: best.underPrice } : null;
 }

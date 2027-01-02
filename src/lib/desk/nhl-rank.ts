@@ -6,6 +6,13 @@ import { loadClub } from "@/lib/slate/nhl";
 import { buildSlate, type SlateGame } from "@/lib/slate/build";
 import type { RankInput } from "./best";
 
+function seedOf(value: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  }
+  return hash >>> 0;
+}
 function side(abbr: string, gf: number, ga: number): SideInput {
   return { id: abbr, label: abbr, ortg: gf, drtg: ga, pace: 0, offEpa: 0, defEpa: 0, players: [] };
 }
@@ -25,7 +32,7 @@ function rankGame(game: SlateGame, homeGf: number, homeGa: number, awayGf: numbe
     home: side(game.homeAbbr, homeGf, homeGa),
     away: side(game.awayAbbr, awayGf, awayGa),
     n: 600,
-    seed: 20261231,
+    seed: seedOf(game.id),
     homeField: true,
     spread: game.spreadHome == null ? null : Number(game.spreadHome),
     totalLine: game.total == null ? null : Number(game.total),
@@ -46,7 +53,8 @@ function rankGame(game: SlateGame, homeGf: number, homeGa: number, awayGf: numbe
         ev: flag.ev,
         confidence: flag.model,
         quality: 0.52,
-        note: "No shrink on this number.",
+        reliability: 0.4,
+        note: "Unvalidated 600-simulation estimate; reliability is deliberately weighted conservatively.",
         price: flag.american == null ? "no price" : formatAmerican(flag.american),
         profitPer100: flag.ev * 100,
         support: `Goals for and against. Projected ${sim.meanAway.toFixed(1)}–${sim.meanHome.toFixed(1)}.`,
@@ -86,9 +94,21 @@ async function ready(eventId: string): Promise<string> {
 
 export async function nhlEdges(): Promise<{ rows: RankInput[]; note: string }> {
   const slate = await buildSlate("nhl");
-  const open = slate.games.filter((game) => game.state === "pre").slice(0, 6);
+  const pregame = slate.games.filter((game) => game.state === "pre");
+  const open = pregame.slice(0, 6);
+  if (open.length === 0) {
+    return {
+      rows: [],
+      note: slate.games.length === 0
+        ? "NHL: no games were returned by the current schedule feed."
+        : "NHL: no pregame games are available on the current slate.",
+    };
+  }
+
   const rows: RankInput[] = [];
   const blocks: string[] = [];
+  let missingRatings = 0;
+  let checked = 0;
   for (const game of open) {
     const block = await ready(game.id);
     if (block) {
@@ -96,9 +116,24 @@ export async function nhlEdges(): Promise<{ rows: RankInput[]; note: string }> {
       continue;
     }
     const [home, away] = await Promise.all([loadClub(game.homeId), loadClub(game.awayId)]);
-    if (!home || !away) continue;
+    if (!home || !away) {
+      missingRatings += 1;
+      continue;
+    }
+    checked += 1;
     rows.push(...rankGame(game, home.gf, home.ga, away.gf, away.ga));
   }
-  const note = rows.length === 0 && open.length > 0 ? "NHL is not a bet until both starting goalies and the injury list are posted." : "";
-  return { rows, note: note || (blocks.length && rows.length === 0 ? blocks[0] : "") };
+
+  if (rows.length) return { rows, note: "" };
+  if (blocks.length) {
+    const unique = [...new Set(blocks)];
+    return { rows, note: `NHL: checked ${open.length} pregame game(s); ${unique.join(" ")}` };
+  }
+  if (missingRatings) {
+    return { rows, note: `NHL: ${checked} game(s) had verified goalies/injuries; team scoring rates were missing for ${missingRatings} game(s), so no pick was produced.` };
+  }
+  return {
+    rows,
+    note: `NHL: checked ${checked} pregame game(s); no market candidate cleared the price, edge, and risk filters.`,
+  };
 }

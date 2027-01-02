@@ -4,6 +4,7 @@ import type { MissNote } from "@/lib/desk/miss";
 import { FOOTBALL_MARKETS, splitScore, summarizeSplits, type SplitScore } from "@/lib/desk/split";
 import { gradeParlay, type GradedParlay, type StoredParlay } from "@/lib/slate/stake";
 import { loadBoxes, loadSlate } from "@/lib/slate/server";
+import { loadPredictionBacktest, loadPredictionPerformance } from "@/lib/worker/server";
 
 type Row = {
   id: string;
@@ -27,6 +28,9 @@ function unitProfit(american: number, hit: boolean): number {
   return hit ? decimal - 1 : -1;
 }
 
+type WalkForwardPerformance = { sport: string; market: string; samples: number; rawBrier: number | null; calibratedBrier: number | null; marketBrier: number | null; recommendedRoi: number | null; averageClvCents: number | null; calibrationSamples: number; };
+type HistoricalPerformance = { sport: string; market: string; recommended: boolean; settled: number; hits: number; misses: number; pushes: number; hitRate: number | null; averageModelProbability: number | null; brierScore: number | null; averageClvCents: number | null; clvSamples: number; averagePolyReturn: number | null; polyReturnSamples: number; };
+
 export function Performance() {
   const [rows, setRows] = useState<Row[]>([]);
   const [graded, setGraded] = useState<GradedBet[]>([]);
@@ -37,7 +41,16 @@ export function Performance() {
   const [parlayRows, setParlayRows] = useState<GradedParlay[]>([]);
   const [parlayOpen, setParlayOpen] = useState(0);
   const [checking, setChecking] = useState(false);
+  const [historical, setHistorical] = useState<HistoricalPerformance[]>([]);
+  const [backtest, setBacktest] = useState<WalkForwardPerformance[]>([]);
 
+  useEffect(() => {
+    let stop = false;
+    void loadPredictionPerformance()
+      .then((data) => { if (!stop) setHistorical(data as HistoricalPerformance[]); })
+      .catch(() => { if (!stop) setHistorical([]); });
+    return () => { stop = true; };
+  }, []);
   useEffect(() => {
     const load = () => setRows(readRows());
     load();
@@ -98,7 +111,7 @@ export function Performance() {
         const already = JSON.parse(localStorage.getItem("desk-prop-graded-v1") || "[]") as GradedBet[];
         if (!stop) setPropGraded(already);
         const seen = new Set(already.map((row) => row.id));
-        const slate = await loadSlate().catch(() => null);
+        const slate = await loadSlate({ data: { sport: "nba" } }).catch(() => null);
         const finals = new Set((slate?.games ?? []).filter((game) => game.state === "post").map((game) => game.id));
        const pending = [...new Set(calls.map((row) => row.eventId))];
         console.log("Prop grading check:", {
@@ -189,7 +202,51 @@ if (!box) {
 
   return (
     <section className="mt-4">
-      <h2 className="font-mono text-xs uppercase tracking-widest text-ink">Two scores</h2>
+      <h2 className="font-mono text-xs uppercase tracking-widest text-ink">Permanent prediction history</h2>
+      <p className="mt-1 text-sm text-muted">
+        Database-logged predictions across supported sports and markets, including passes. Results are grouped by sport, market, and recommendation status. Pushes are excluded from hit rate and Brier score. CLV compares the entry midpoint with the last captured pregame midpoint, not a guaranteed official closing line; it appears only when both snapshots exist. Paper return is calculated only for settled recommended Polymarket picks, before fees or slippage.
+      </p>
+      {historical.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">No settled database predictions yet. New eligible NBA games are recorded as the paper worker scans them when PostgreSQL is connected.</p>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2">
+          {historical.map((row) => (
+            <div key={`${row.sport}:${row.market}:${row.recommended}`} className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink">
+              <div className="flex items-center justify-between gap-2">
+                <span>{row.sport.toUpperCase()} · {row.market} · {row.recommended ? "Recommended" : "Pass"}</span>
+                <span className="font-mono tabular-nums">{row.settled} settled</span>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                {row.hits} hits · {row.misses} misses · {row.pushes} pushes · hit rate {row.hitRate == null ? "—" : `${(row.hitRate * 100).toFixed(1)}%`} · model avg {row.averageModelProbability == null ? "—" : `${(row.averageModelProbability * 100).toFixed(1)}%`} · Brier {row.brierScore == null ? "—" : row.brierScore.toFixed(3)} · CLV {row.averageClvCents == null ? "—" : `${row.averageClvCents >= 0 ? "+" : ""}${row.averageClvCents.toFixed(1)}¢`} ({row.clvSamples} quotes) · Avg paper return {row.averagePolyReturn == null ? "—" : `${row.averagePolyReturn >= 0 ? "+" : ""}${(row.averagePolyReturn * 100).toFixed(1)}%`} ({row.polyReturnSamples} recommended Polymarket results)
+              </p>
+              {row.settled < 30 ? <p className="mt-1 text-xs text-muted">Small sample: do not treat this as proof of an edge.</p> : null}
+            </div>
+          ))}
+        </div>
+      )}
+      <h2 className="mt-6 font-mono text-xs uppercase tracking-widest text-ink">Walk-forward backtest</h2>
+      <p className="mt-1 text-sm text-muted">
+        Each prediction is scored using only results that had already settled when that prediction was first recorded. The calibrated score is learned chronologically; market Brier uses the entry midpoint when captured, otherwise the entry ask. CLV uses entry and last pregame midpoints. This replay cannot recreate prices that were never saved.
+      </p>
+      {backtest.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">No raw-probability history is ready yet. New scans will build this dataset; older records without a stored raw forecast are excluded from the replay.</p>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2">
+          {backtest.map((row) => (
+            <div key={`${row.sport}:${row.market}`} className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink">
+              <div className="flex items-center justify-between gap-2">
+                <span>{row.sport.toUpperCase()} · {row.market} · walk-forward</span>
+                <span className="font-mono tabular-nums">{row.samples} scored</span>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                Brier raw {row.rawBrier == null ? "—" : row.rawBrier.toFixed(3)} · calibrated {row.calibratedBrier == null ? "—" : row.calibratedBrier.toFixed(3)} · market {row.marketBrier == null ? "—" : row.marketBrier.toFixed(3)} · recommended ROI {row.recommendedRoi == null ? "—" : `${row.recommendedRoi >= 0 ? "+" : ""}${(row.recommendedRoi * 100).toFixed(1)}%`} · CLV {row.averageClvCents == null ? "—" : `${row.averageClvCents >= 0 ? "+" : ""}${row.averageClvCents.toFixed(1)}¢`}
+              </p>
+              {row.samples < 100 ? <p className="mt-1 text-xs text-muted">Early sample: not enough evidence to claim a predictive edge.</p> : null}
+            </div>
+          ))}
+        </div>
+      )}
+      <h2 className="mt-6 font-mono text-xs uppercase tracking-widest text-ink">Two scores</h2>
       <p className="mt-1 text-sm text-muted">
         A projection can be right and still be a bad bet. {split.statN} settled props have a stored projection. {split.betN} were recommended at a price. Football markets that can be posted, and are skipped when they are not: {FOOTBALL_MARKETS.join(", ")}.
       </p>

@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { gradeNfl, nflReport, probabilityRange, rangeSettled, type NflMarket, type NflTrack } from "@/lib/desk/nfl-track";
 import { calibrate, type SettledCall } from "@/lib/desk/calibrate";
-import { bookBankroll, bookOpen, paperStake, settlePaper, type PaperBet, type PaperStrategy } from "@/lib/desk/paper";
+import { bookBankroll, bookOpen, paperStake, settlePaper, PAPER_COMBINED_MAX_OPEN, type PaperBet, type PaperStrategy } from "@/lib/desk/paper";
 import { calibration, type GradedBet } from "@/lib/desk/grade";
 import { explainMiss, type LockedCall } from "@/lib/desk/miss";
 import { loadCard, loadSlate, loadNbaPlayerStats } from "@/lib/slate/server";
 import type { PropMarket, PropPack, Slate, SlateGame } from "@/lib/slate/build";
 import { gameFlags, likelyProps, sideQuotes, type SideFlag } from "@/lib/slate/flags";
 import { confidentParlays, quarterKelly, sellTarget, storeParlay, waitNote, type ComboLeg } from "@/lib/slate/stake";
-import { NBA_TEAMS, NFL_TEAMS } from "@/lib/sim/data";
+import { NBA_TEAMS, NFL_TEAMS, nbaRatingsFresh, NBA_RATINGS_AS_OF } from "@/lib/sim/data";
 import type { PlayerInput, SideInput, SimResult } from "@/lib/sim/types";
 import { devigPair, formatAmerican, impliedAmerican, isHeavyFavorite, parseAmerican, toDecimal } from "@/lib/desk/price";
 import { simulateNba } from "@/lib/sim/nba";
 import { simulateNfl } from "@/lib/sim/nfl";
 import { simulateNhl } from "@/lib/sim/nhl";
+import { recordPredictionHistory } from "@/lib/worker/server";
 
 function priced(game: SlateGame): boolean {
   return Boolean(game.mlHome || game.mlAway || game.spreadHome || game.total);
@@ -38,6 +39,12 @@ export function SlateBoard({ sport, mode = "analytics" }: { sport: "nba" | "nfl"
   const [nflBook, setNflBook] = useState<NflTrack[]>([]);
   const [callLog, setCallLog] = useState<LoggedCall[]>([]);
   const [board, setBoard] = useState<"best" | "all" | "picks" | "props" | "parlays">("best");
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   async function refresh() {
     setLoading(true);
@@ -159,6 +166,9 @@ useEffect(() => {
     return out;
   }, [slate, nbaStats]);
   const picks = useMemo(() => {
+    if (!slate || now - Date.parse(slate.fetchedAt) > 5 * 60_000) {
+      return { edges: [], hits: [], favorites: [], quotes: [] };
+    }
     const edges: { game: SlateGame; flag: SideFlag }[] = [];
     const hits: { game: SlateGame; flag: SideFlag }[] = [];
     const favorites: { game: SlateGame; flag: SideFlag }[] = [];
@@ -176,7 +186,30 @@ useEffect(() => {
       for (const flag of likelyProps(game, sim, pack)) hits.push({ game, flag });
     }
     return { edges, hits, favorites, quotes };
-  }, [slate, sims, packs]);
+  }, [slate, sims, packs, now]);
+
+  useEffect(() => {
+    if (!slate || picks.quotes.length === 0) return;
+    const rows = picks.quotes.flatMap(({ game, flag }) => {
+      const key = flag.key;
+      const market = key.startsWith("ml-") ? "moneyline" : key.startsWith("spread-") ? "spread" : key.startsWith("total-") ? "total" : null;
+      const side = key.endsWith("home") ? "home" : key.endsWith("away") ? "away" : key.endsWith("over") ? "over" : key.endsWith("under") ? "under" : null;
+      const rawLine = market === "spread" ? Number(game.spreadHome) * (side === "away" ? -1 : 1) : market === "total" ? Number(game.total) : null;
+      if (!market || !side || !game.eventStart || !Number.isFinite(Date.parse(game.eventStart))) return [];
+      if (market !== "moneyline" && !Number.isFinite(rawLine)) return [];
+      return [{
+        id: game.sport + ":" + game.id + ":" + market + ":" + side,
+        eventId: game.id,
+        sport: game.sport,
+        game: game.awayAbbr + " @ " + game.homeAbbr,
+        market, side, line: rawLine, title: flag.title,
+        modelProbability: flag.model, marketPrice: flag.market,
+        recommended: flag.favorite && !flag.stale,
+        eventStart: game.eventStart, awayTeam: game.away, homeTeam: game.home,
+      }];
+    });
+    if (rows.length) void recordPredictionHistory({ data: { rows } }).catch(() => undefined);
+  }, [slate?.fetchedAt, picks]);
 
   useEffect(() => {
     if (!slate) return;
@@ -290,6 +323,7 @@ useEffect(() => {
           <p className="mt-3 text-xs text-muted">
             {slate.source} Checked {slate.fetchedAt.replace("T", " ").slice(0, 16)} UTC.
           </p>
+          {now - Date.parse(slate.fetchedAt) > 5 * 60_000 ? <p className="mt-1 text-xs text-ada">Prices are older than five minutes. Picks are paused until you reload the slate.</p> : null}
           {slate.warnings.length > 0 ? (
             <p className="mt-1 text-xs text-ada">{slate.warnings.slice(0, 3).join(" · ")}</p>
           ) : null}
@@ -466,8 +500,8 @@ function FlagList({
             </p>
           ) : null}
           <BoardList strategy="most-likely" title="Most likely" hint="Highest model percent. A 65% ticket is taken over a 90% ticket only when its price makes the expected return higher." rows={stamp("Most likely", likely)} settled={settled} nflBook={nflBook} paper={paper} empty={waiting ? "checking" : "NO PLAYS TODAY."} />
-          <BoardList strategy="best-value" title="Best Value" hint="Highest return against the vig-free price. Its own $1,000, even when the selection matches another list." rows={stamp("Best Value", priced)} settled={settled} nflBook={nflBook} paper={paper} empty={waiting ? "checking" : "NO PLAYS TODAY."} />
-          <BoardList strategy="best-overall" title="Best overall" hint="Strong chance and a positive disagreement. Its own $1,000." rows={stamp("Best overall", overall)} settled={settled} nflBook={nflBook} paper={paper} empty={waiting ? "checking" : "NO PLAYS TODAY."} />
+          <BoardList strategy="best-value" title="Best Value" hint="Highest return against the vig-free price. Shares the portfolio-wide exposure cap with the other lists." rows={stamp("Best Value", priced)} settled={settled} nflBook={nflBook} paper={paper} empty={waiting ? "checking" : "NO PLAYS TODAY."} />
+          <BoardList strategy="best-overall" title="Best overall" hint="Strong chance and a positive disagreement. Shares the portfolio-wide exposure cap." rows={stamp("Best overall", overall)} settled={settled} nflBook={nflBook} paper={paper} empty={waiting ? "checking" : "NO PLAYS TODAY."} />
           <section className="rounded-lg border border-ink bg-surface p-3">
             <p className="text-[11px] uppercase tracking-widest text-ink">85–90%</p>
             <p className="text-[11px] text-muted">Different bets. Shown because the model is in this band. Staked only when this price makes the expected return higher.</p>
@@ -610,12 +644,13 @@ function BoardList({
 }) {
   const bank = bookBankroll(paper, strategy);
   const open = bookOpen(paper, strategy);
+  const portfolioOpen = paper.filter((ticket) => ticket.result == null).reduce((sum, ticket) => sum + ticket.stake, 0);
   return (
     <section className="rounded-lg border border-ink bg-surface p-3">
       <p className="text-[11px] uppercase tracking-widest text-ink">{title}</p>
       <p className="text-[11px] text-muted">{hint}</p>
       <p className="text-[11px] text-muted">
-        Paper ${Math.round(bank)} · open ${Math.round(open)} of ${Math.round(bank * 0.1)} · quarter Kelly · $20 max
+        Paper ${Math.round(bank)} · open ${Math.round(open)} of ${Math.round(bank * 0.1)} · portfolio open ${Math.round(portfolioOpen)} / ${Math.round(PAPER_COMBINED_MAX_OPEN)} across all three books
       </p>
       {rows.length === 0 ? (
         <p className="mt-1 text-sm text-muted">{empty}</p>
@@ -633,7 +668,7 @@ function BoardList({
               game={`${row.game.awayAbbr}@${row.game.homeAbbr}`}
               title={row.flag.title}
               note={[
-                same ? `Same selection as ${same}. This book still stakes its own $1,000.` : "",
+                same ? `Same selection as ${same}. The portfolio will not duplicate the same game and market.` : "",
                 ticket ? `Paper $${ticket.stake % 1 === 0 ? ticket.stake.toFixed(0) : ticket.stake.toFixed(2)} on this book.` : "",
                 `Model ${Math.round(row.flag.model * 100)}%`,
                 `Market ${Math.round(row.flag.market * 100)}% is DraftKings, both sides, vig removed`,
@@ -697,12 +732,14 @@ function placePaper(
     for (const row of rows) {
       const id = `${strategy}:${row.game.id}:${row.flag.key}`;
       if (byId.has(id) || row.flag.american == null || row.flag.ev < 0.04) continue;
+      if ([...byId.values()].some((ticket) => ticket.gameId === row.game.id && ticket.key === row.flag.key)) continue;
       const market = marketOf(row.flag.key);
       if (!market) continue;
       const settledN = row.game.sport === "nfl" ? rangeSettled(nflBook, market, row.flag.model) : 100;
       if (settledN < 100) continue;
       const book = [...byId.values()];
-      const stake = paperStake(bookBankroll(book, strategy), bookOpen(book, strategy), row.flag.model, row.flag.american);
+      const combinedOpen = book.filter((ticket) => ticket.result == null).reduce((sum, ticket) => sum + ticket.stake, 0);
+      const stake = paperStake(bookBankroll(book, strategy), bookOpen(book, strategy), row.flag.model, row.flag.american, combinedOpen);
       if (stake < 1) continue;
       const side = row.flag.key.endsWith("home") ? "home" : row.flag.key.endsWith("away") ? "away" : row.flag.key.endsWith("over") ? "over" : "under";
       const spread = Number(row.game.spreadHome);
@@ -891,11 +928,19 @@ function BotRow({
   );
 }
 
+function seedForGame(id: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < id.length; index += 1) {
+    hash = Math.imul(hash ^ id.charCodeAt(index), 16777619);
+  }
+  return hash >>> 0;
+}
 function simulateGame(
   game: SlateGame,
   nbaStats: Awaited<ReturnType<typeof loadNbaPlayerStats>> | null,
 ): SimResult | null {
   if (game.state !== "pre") return null;
+  if (game.sport === "nba" && !nbaRatingsFresh()) return null;
 
   const home = tune(toSide(game, "home", nbaStats), game, "home");
   const away = tune(toSide(game, "away", nbaStats), game, "away");
@@ -909,7 +954,7 @@ function simulateGame(
     home,
     away,
     n: game.sport === "nhl" ? 800 : 1500,
-    seed: 20261228,
+    seed: seedForGame(game.id),
     homeField: true,
     spread: Number.isFinite(spread) ? spread : null,
     totalLine: Number.isFinite(total) ? total : null,
