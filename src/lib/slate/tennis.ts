@@ -56,7 +56,6 @@ type Pair = {
   a: string;
   b: string;
   state: "pre" | "in" | "post";
-  eventStart: string;
   detail: string;
   winner: string;
   event: string;
