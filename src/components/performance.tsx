@@ -4,7 +4,7 @@ import type { MissNote } from "@/lib/desk/miss";
 import { FOOTBALL_MARKETS, splitScore, summarizeSplits, type SplitScore } from "@/lib/desk/split";
 import { gradeParlay, type GradedParlay, type StoredParlay } from "@/lib/slate/stake";
 import { loadBoxes, loadSlate } from "@/lib/slate/server";
-import { loadPredictionPerformance } from "@/lib/worker/server";
+import { loadPredictionBacktest, loadPredictionPerformance } from "@/lib/worker/server";
 
 type Row = {
   id: string;
@@ -28,7 +28,7 @@ function unitProfit(american: number, hit: boolean): number {
   return hit ? decimal - 1 : -1;
 }
 
-type HistoricalPerformance = { sport: string; market: string; recommended: boolean; settled: number; hits: number; misses: number; pushes: number; hitRate: number | null; averageModelProbability: number | null; brierScore: number | null; averageClvCents: number | null; clvSamples: number; averagePolyReturn: number | null; polyReturnSamples: number; };
+type WalkForwardPerformance = { sport: string; market: string; samples: number; rawBrier: number | null; calibratedBrier: number | null; marketBrier: number | null; recommendedRoi: number | null; averageClvCents: number | null; calibrationSamples: number; };\ntype HistoricalPerformance = { sport: string; market: string; recommended: boolean; settled: number; hits: number; misses: number; pushes: number; hitRate: number | null; averageModelProbability: number | null; brierScore: number | null; averageClvCents: number | null; clvSamples: number; averagePolyReturn: number | null; polyReturnSamples: number; };
 
 export function Performance() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -40,7 +40,7 @@ export function Performance() {
   const [parlayRows, setParlayRows] = useState<GradedParlay[]>([]);
   const [parlayOpen, setParlayOpen] = useState(0);
   const [checking, setChecking] = useState(false);
-  const [historical, setHistorical] = useState<HistoricalPerformance[]>([]);
+  const [historical, setHistorical] = useState<HistoricalPerformance[]>([]);\n  const [backtest, setBacktest] = useState<WalkForwardPerformance[]>([]);
 
   useEffect(() => {
     let stop = false;
@@ -218,6 +218,28 @@ if (!box) {
                 {row.hits} hits · {row.misses} misses · {row.pushes} pushes · hit rate {row.hitRate == null ? "—" : `${(row.hitRate * 100).toFixed(1)}%`} · model avg {row.averageModelProbability == null ? "—" : `${(row.averageModelProbability * 100).toFixed(1)}%`} · Brier {row.brierScore == null ? "—" : row.brierScore.toFixed(3)} · CLV {row.averageClvCents == null ? "—" : `${row.averageClvCents >= 0 ? "+" : ""}${row.averageClvCents.toFixed(1)}¢`} ({row.clvSamples} quotes) · Avg paper return {row.averagePolyReturn == null ? "—" : `${row.averagePolyReturn >= 0 ? "+" : ""}${(row.averagePolyReturn * 100).toFixed(1)}%`} ({row.polyReturnSamples} recommended Polymarket results)
               </p>
               {row.settled < 30 ? <p className="mt-1 text-xs text-muted">Small sample: do not treat this as proof of an edge.</p> : null}
+            </div>
+          ))}
+        </div>
+      )}
+      <h2 className="mt-6 font-mono text-xs uppercase tracking-widest text-ink">Walk-forward backtest</h2>
+      <p className="mt-1 text-sm text-muted">
+        Each prediction is scored using only results from games that started earlier. The calibrated score is learned chronologically; market Brier uses the original entry ask as the market baseline. This replay uses captured records only and cannot recreate prices that were never saved.
+      </p>
+      {backtest.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">No raw-probability history is ready yet. New scans will build this dataset; older records without a stored raw forecast are excluded from the replay.</p>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2">
+          {backtest.map((row) => (
+            <div key={`${row.sport}:${row.market}`} className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink">
+              <div className="flex items-center justify-between gap-2">
+                <span>{row.sport.toUpperCase()} · {row.market} · walk-forward</span>
+                <span className="font-mono tabular-nums">{row.samples} scored</span>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                Brier raw {row.rawBrier == null ? "—" : row.rawBrier.toFixed(3)} · calibrated {row.calibratedBrier == null ? "—" : row.calibratedBrier.toFixed(3)} · market {row.marketBrier == null ? "—" : row.marketBrier.toFixed(3)} · recommended ROI {row.recommendedRoi == null ? "—" : `${row.recommendedRoi >= 0 ? "+" : ""}${(row.recommendedRoi * 100).toFixed(1)}%`} · CLV {row.averageClvCents == null ? "—" : `${row.averageClvCents >= 0 ? "+" : ""}${row.averageClvCents.toFixed(1)}¢`}
+              </p>
+              {row.samples < 100 ? <p className="mt-1 text-xs text-muted">Early sample: not enough evidence to claim a predictive edge.</p> : null}
             </div>
           ))}
         </div>
