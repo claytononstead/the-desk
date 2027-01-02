@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { bestBySport, topOverall, type RankInput } from "./best.ts";
+import { calibrate } from "./calibrate.ts";
+import { devigPair, impliedAmerican, toDecimal } from "./price.ts";
+
+function rankInput(overrides: Partial<RankInput> = {}): RankInput {
+  return {
+    id: "nba-test",
+    sport: "nba",
+    title: "Home moneyline · AWY @ HOM",
+    ev: 0.1,
+    confidence: 0.65,
+    quality: 0.9,
+    reliability: 0.8,
+    note: "test",
+    price: "-110",
+    profitPer100: 20,
+    support: "test",
+    risk: "test",
+    win: 0.65,
+    cover: null,
+    raw: 0.65,
+    sims: 10_000,
+    method: "simulation",
+    ...overrides,
+  };
+}
+
+test("American odds convert to consistent implied and decimal prices", () => {
+  assert.ok(Math.abs(impliedAmerican(-110) - 0.5238095238) < 1e-9);
+  assert.ok(Math.abs(toDecimal(-110) - 1.9090909091) < 1e-9);
+  assert.ok(Math.abs(toDecimal(150) - 2.5) < 1e-9);
+});
+
+test("two-sided -110 prices remove vig to a 50% fair probability", () => {
+  const pair = devigPair(-110, -110);
+  assert.ok(Math.abs(pair.fairA - 0.5) < 1e-12);
+  assert.ok(Math.abs(pair.vig - 0.0476190476) < 1e-9);
+});
+
+test("calibration leaves a probability unchanged with fewer than 40 comparable results", () => {
+  const rows = Array.from({ length: 39 }, () => ({
+    sport: "nba",
+    market: "moneyline",
+    model: 0.65,
+    hit: true,
+  }));
+  const result = calibrate(0.65, "nba", "moneyline", rows);
+  assert.equal(result.probability, 0.65);
+  assert.match(result.note, /Not enough to adjust/);
+});
+
+test("calibration adjusts only from the observed gap in a matching bucket", () => {
+  const rows = Array.from({ length: 40 }, (_, index) => ({
+    sport: "nba",
+    market: "moneyline",
+    model: 0.65,
+    hit: index < 20,
+  }));
+  const result = calibrate(0.65, "nba", "moneyline", rows);
+  assert.ok(Math.abs(result.probability - 0.5) < 1e-12);
+  assert.match(result.note, /on 40/);
+});
+
+test("best-bet ranking excludes passes and ranks eligible value by EV times reliability", () => {
+  const rows = [
+    rankInput({ id: "pass", title: "Pass · A @ B", take: false, ev: 0.15, reliability: 1 }),
+    rankInput({ id: "weak", title: "Weak · C @ D", ev: 0.08, reliability: 0.5, profitPer100: 10 }),
+    rankInput({ id: "strong", title: "Strong · E @ F", ev: 0.1, reliability: 0.9, profitPer100: 25 }),
+  ];
+  const ranked = topOverall(rows, 3);
+  assert.deepEqual(ranked.map((row) => row.id), ["strong", "weak"]);
+  assert.equal(bestBySport(rows).find((row) => row.sport === "nba")?.bet?.id, "strong");
+});
