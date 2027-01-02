@@ -62,6 +62,9 @@ export function confidentPlay(row: Candidate): Play | null {
   if (row.prop && (row.questionableProp || row.blowoutProp)) return null;
   if (row.combo) return null;
   if (row.market === "spread") return null;
+  // College moneylines currently use a win-record heuristic, not a validated
+  // predictive model. Keep them visible in watch/history, never recommend.
+  if (row.sport === "cbb" && row.market === "ml") return null;
   const edge = row.model - row.ask;
 
 // Moneylines need stronger evidence before becoming recommendations.
