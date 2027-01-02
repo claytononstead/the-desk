@@ -206,6 +206,7 @@ export type PredictionRecord = {
   title: string;
   modelProbability: number;
   marketPrice: number;
+  marketBid: number;
   recommended: boolean;
   eventStart: string;
   awayTeam: string;
@@ -221,8 +222,11 @@ export async function pgSavePrediction(
   if (!Number.isFinite(row.modelProbability) || row.modelProbability < 0 || row.modelProbability > 1) {
     throw new Error("Prediction model probability must be between 0 and 1.");
   }
-  if (!Number.isFinite(row.marketPrice) || row.marketPrice < 0 || row.marketPrice > 1) {
-    throw new Error("Prediction market probability must be between 0 and 1.");
+  if (!Number.isFinite(row.marketPrice) || row.marketPrice <= 0 || row.marketPrice >= 1) {
+    throw new Error("Prediction market ask must be strictly between 0 and 1.");
+  }
+  if (!Number.isFinite(row.marketBid) || row.marketBid < 0 || row.marketBid >= row.marketPrice) {
+    throw new Error("Prediction market bid must be nonnegative and below its ask.");
   }
   if (!Number.isFinite(Date.parse(row.eventStart))) {
     throw new Error("Prediction event start must be a valid date.");
@@ -259,8 +263,19 @@ export async function pgSavePrediction(
     ],
   );
 
-    if (result.rowCount) return "saved";
+  // Capture a pregame quote snapshot on each scan. A minute-level unique
+  // index prevents repeated page refreshes from flooding the table.
+  if (Date.parse(row.eventStart) > Date.now()) {
+    await db.query(
+      `INSERT INTO prediction_price_snapshots (prediction_id, bid, ask)
+       SELECT id, $2, $3 FROM prediction_history
+       WHERE id = $1 AND result IS NULL
+       ON CONFLICT DO NOTHING`,
+      [row.id, row.marketBid, row.marketPrice],
+    );
+  }
 
+  if (result.rowCount) return "saved";
   return "settled";
 }
 
