@@ -1,0 +1,72 @@
+name: Desk failure alerts
+
+on:
+  workflow_run:
+    workflows:
+      - Desk scan
+      - Desk settlement
+      - Desk health
+    types:
+      - completed
+
+permissions:
+  actions: read
+  issues: write
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create or resolve a failure alert
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const title = `[Desk Alert] ${run.name}`;
+            const issues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 100,
+            });
+            const existing = issues.data.find(
+              (issue) => !issue.pull_request && issue.title === title
+            );
+            const details = [
+              `Workflow: ${run.name}`,
+              `Conclusion: ${run.conclusion}`,
+              `Branch: ${run.head_branch}`,
+              `Commit: ${run.head_sha}`,
+              `Run: ${run.html_url}`,
+            ].join("\n");
+            if (run.conclusion === "failure") {
+              if (existing) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: existing.number,
+                  body: `Another failure was detected.\n\n${details}`,
+                });
+              } else {
+                await github.rest.issues.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title,
+                  body: `The paper Desk automation workflow failed.\n\n${details}\n\nThis alert closes automatically after the next successful run.`,
+                });
+              }
+            } else if (run.conclusion === "success" && existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body: `The workflow completed successfully; resolving this alert.\n\n${details}`,
+              });
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                state: "closed",
+                state_reason: "completed",
+              });
+            }
