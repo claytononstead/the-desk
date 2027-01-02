@@ -10,7 +10,6 @@ const CLAY = new Set(["tucuman", "buenos", "antwerp", "prague"]);
 
 type Listed = {
   level: string;
-  eventStart: string;
   place: string;
   a: string;
   b: string;
@@ -78,7 +77,6 @@ async function search(query: string): Promise<Listed[]> {
       if (!names.includes(lastName(a)) || !names.includes(lastName(b))) continue;
       out.push({
         level: (matched[1] ?? "").toUpperCase(),
-        eventStart: String(event.startDate ?? event.endDate ?? ""),
         place: (matched[2] ?? "").trim().toLowerCase(),
         a,
         b,
@@ -192,7 +190,6 @@ function rowOf(match: Listed, left: Rated | null, right: Rated | null): TennisRo
     edge: chosen.edge,
     bet: charted && blocks.length === 0 && chosen.edge != null && chosen.edge >= 0.05 && chosen.edge <= 0.15,
     state: "pre",
-    eventStart: match.eventStart,
     detail: "",
     settlement: "pending",
     winner: "",
