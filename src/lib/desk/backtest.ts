@@ -79,9 +79,8 @@ export function walkForwardBacktest(calls: BacktestCall[]): WalkForwardRow[] {
           ? (1 - call.marketPrice) / call.marketPrice
           : -1);
       }
-      const entryMid = call.marketMid ?? call.marketPrice;
-      if (Number.isFinite(call.closingMid) && call.closingMid != null) {
-        group.clv.push((call.closingMid - entryMid) * 100);
+      if (call.marketMid != null && Number.isFinite(call.marketMid) && Number.isFinite(call.closingMid) && call.closingMid != null) {
+        group.clv.push((call.closingMid - call.marketMid) * 100);
       }
       group.calibrationSamples.push(prior.filter((row) =>
         row.sport === call.sport &&
