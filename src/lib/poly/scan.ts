@@ -391,26 +391,66 @@ if (openPlayers.length) {
   const spreadQuote = closest(event.quotes, "spreads");
   const totalQuote = closest(event.quotes, "totals");
   const homeSpread = homeLine(spreadQuote, event);
+  const needsSimulation =
+    (spreadQuote != null && homeSpread != null) || totalQuote?.line != null;
+  if (!needsSimulation) return;
+
   const sim =
-  sport === "nba"
-    ? simulateNba({
-        home,
-        away,
-        n: 10000,
-        seed: seedOf(event.slug),
-        homeField: true,
-        spread: homeSpread,
-        totalLine: totalQuote?.line ?? null,
-      })
-    : simulateNfl({
-        home,
-        away,
-        n: 10000,
-        seed: seedOf(event.slug),
-        homeField: true,
-        spread: homeSpread,
-        totalLine: totalQuote?.line ?? null,
-      });
+    sport === "nba"
+      ? simulateNba({
+          home,
+          away,
+          n: 10000,
+          seed: seedOf(event.slug),
+          homeField: true,
+          spread: homeSpread,
+          totalLine: totalQuote?.line ?? null,
+        })
+      : simulateNfl({
+          home,
+          away,
+          n: 10000,
+          seed: seedOf(event.slug),
+          homeField: true,
+          spread: homeSpread,
+          totalLine: totalQuote?.line ?? null,
+        });
+
+  const base: Partial<Candidate> = {
+    sport,
+    hours,
+    reportOpen,
+    newsOk,
+    prop: false,
+    questionableProp: false,
+    blowoutProp: false,
+    combo: false,
+    verified:
+      "Injuries checked " + stamp + " ET. " +
+      (newsOk ? "Injury feed available." : "Injury feed unavailable."),
+    support: event.title,
+  };
+
+  const spreadDecisions = sim.n - sim.spreadPush;
+  const winDecisions = sim.n - sim.ties;
+  const coverOf = (name: string): number => {
+    const side = sideOf(name, event);
+    if (!side || spreadDecisions <= 0) return Number.NaN;
+    return side === "home"
+      ? sim.homeCover / spreadDecisions
+      : sim.awayCover / spreadDecisions;
+  };
+  const winOf = (name: string): number => {
+    const side = sideOf(name, event);
+    if (!side || winDecisions <= 0) return Number.NaN;
+    return side === "home"
+      ? sim.homeWins / winDecisions
+      : sim.awayWins / winDecisions;
+  };
+  const scoreLine =
+    "Simulation projected " + home.label + " " + sim.meanHome.toFixed(1) +
+    " – " + away.label + " " + sim.meanAway.toFixed(1) + ".";
+
   if (spreadQuote && homeSpread != null) {
    await offerPair(
       plays,
