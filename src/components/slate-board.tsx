@@ -1264,6 +1264,7 @@ function blankPlayer(partial: Partial<PlayerInput> & { name: string; pos: string
   };
 }
 
+
 function toSide(
   game: SlateGame,
   which: "home" | "away",
@@ -1297,7 +1298,61 @@ function toSide(
     };
   }
 
- 
+  const abbr = which === "home" ? game.homeAbbr : game.awayAbbr;
+  const label = which === "home" ? game.home : game.away;
+
+  if (game.sport === "nba") {
+    const team = NBA_TEAMS.find((row) => row.id === abbr);
+    if (!team) return null;
+
+    const freshPlayers =
+      nbaStats?.players.filter(
+        (player) =>
+          player.team.toUpperCase() === abbr.toUpperCase() &&
+          player.games > 0,
+      ) ?? [];
+
+    const players = freshPlayers.length
+      ? freshPlayers.map((player) => {
+          const prior = team.players.find(
+            (row) =>
+              row.name.trim().toLowerCase() ===
+              player.name.trim().toLowerCase(),
+          );
+
+          return blankPlayer({
+            name: player.name,
+            pos: player.position,
+            ppg: player.ppg,
+            rpg: player.rpg,
+            apg: player.apg,
+            off: prior?.off ?? 0,
+            def: prior?.def ?? 0,
+          });
+        })
+      : team.players.map((player) =>
+          blankPlayer({
+            name: player.name,
+            pos: player.pos,
+            ppg: player.ppg,
+            rpg: player.rpg,
+            apg: player.apg,
+            off: player.off,
+            def: player.def,
+          }),
+        );
+
+    return {
+      id: team.id,
+      label: `${team.city} ${team.name}`,
+      ortg: team.ortg,
+      drtg: team.drtg,
+      pace: team.pace,
+      offEpa: 0,
+      defEpa: 0,
+      players,
+    };
+  }
 
   const team = NFL_TEAMS.find((row) => row.id === abbr);
   if (!team) return null;
@@ -1315,6 +1370,7 @@ function toSide(
     ),
   };
 }
+
  
   const team = NFL_TEAMS.find((row) => row.id === abbr);
   if (!team) return null;
