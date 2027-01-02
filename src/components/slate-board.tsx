@@ -1370,20 +1370,3 @@ function toSide(
     ),
   };
 }
-
- 
-  const team = NFL_TEAMS.find((row) => row.id === abbr);
-  if (!team) return null;
-  return {
-    id: team.id,
-    label: label || `${team.city} ${team.name}`,
-    ortg: 100,
-    drtg: 100,
-    pace: 62,
-    offEpa: team.offEpa,
-    defEpa: team.defEpa,
-        players: team.players.map((player) =>
-      blankPlayer({ ...player }),
-    ),
-  };
-}
