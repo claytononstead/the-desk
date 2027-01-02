@@ -1,4 +1,4 @@
-
+// Sports feed refresh endpoint
 import { createFileRoute } from "@tanstack/react-router";
 import { refreshSportsFeeds } from "@/lib/worker/sports-feed";
 import { recordJobRun } from "@/lib/worker/uptime";
