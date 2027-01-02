@@ -1,4 +1,4 @@
-import { addTicket, bankrollOf, markJob, readBook, rememberChecked, savePrediction } from "@/lib/worker/store";
+import { addTicket, bankrollOf, markJob, readBook, rememberChecked, savePrediction, usesPostgres } from "@/lib/worker/store";
 import { devigPair, toDecimal } from "@/lib/desk/price";
 import { bookOpen, paperStake } from "@/lib/desk/paper";
 import { NBA_BY_ID } from "@/lib/sim/data";
@@ -145,7 +145,7 @@ export async function runAutoBet(): Promise<AutoResult> {
       const eventStart = String(comp.date ?? event.date ?? "");
       const awayName = String((away?.team as Record<string, unknown> | undefined)?.displayName ?? awayAbbr);
       const homeName = String((home?.team as Record<string, unknown> | undefined)?.displayName ?? homeAbbr);
-      if (Number.isFinite(Date.parse(eventStart))) {
+      if (usesPostgres() && Number.isFinite(Date.parse(eventStart))) {
         for (const choice of choices) {
           const ev = choice.model * toDecimal(choice.american) - 1;
           const gap = choice.model - choice.fair;
