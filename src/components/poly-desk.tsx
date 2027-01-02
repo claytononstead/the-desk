@@ -142,14 +142,15 @@ export function PolyDesk({ sport, bankroll }: { sport: DeskSport; bankroll: numb
       {sport !== "nhl" && board?.movements.some((row) => row.sport === sport) ? (
         <div className="mt-6">
           <h2 className="font-mono text-xs uppercase tracking-widest text-muted">Market movement · 2¢ or more</h2>
-          <p className="mt-1 text-xs text-muted">Observed pregame price changes, not automatic buy or sell signals.</p>
+          <p className="mt-1 text-xs text-muted">Observed pregame price changes. The original model is held fixed; alerts flag when the remaining edge falls below 5¢.</p>
           <div className="mt-3 flex flex-col gap-2">
             {board.movements.filter((row) => row.sport === sport).slice(0, 5).map((row) => (
               <div key={row.id} className="rounded-lg border border-line bg-surface px-3 py-3">
                 <p className="text-sm font-medium text-ink">{row.title}</p>
                 <p className="mt-1 text-xs text-muted">
-                  Ask moved {row.moveCents > 0 ? "up" : "down"} {Math.abs(row.moveCents)}¢ · {Math.round(row.previousAsk * 100)}¢ → {Math.round(row.currentAsk * 100)}¢
+                  Ask moved {row.moveCents > 0 ? "up" : "down"} {Math.abs(row.moveCents)}¢ · {Math.round(row.previousAsk * 100)}¢ → {Math.round(row.currentAsk * 100)}¢ · remaining edge {row.edgeNowCents > 0 ? "+" : ""}{row.edgeNowCents}¢
                 </p>
+                {row.edgeGone ? <p className="mt-1 text-xs text-rocco">Edge alert: below the 5¢ minimum. Recheck price; this is no longer an eligible entry.</p> : <p className="mt-1 text-xs text-muted">Edge remains above the 5¢ minimum at the last saved model probability.</p>}
               </div>
             ))}
           </div>
