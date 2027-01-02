@@ -1,5 +1,12 @@
 import { settlePaper } from "@/lib/desk/paper";
-import { bankrollOf, markJob, readBook, settleTicket } from "@/lib/worker/store";
+import {
+  bankrollOf,
+  markJob,
+  readBook,
+  settleTicket,
+  readOpenPredictions,
+  settlePrediction,
+} from "@/lib/worker/store";
 
 async function finalScore(gameId: string): Promise<{ away: number; home: number } | null> {
   try {
