@@ -5,7 +5,7 @@ import { simulateNfl } from "@/lib/sim/nfl";
 import type { PlayerInput, SideInput } from "@/lib/sim/types";
 import { buildCollege, type CollegeGame } from "@/lib/slate/ncaab";
 import { confidentPlay, type Candidate, type Play, type SportId } from "./filter";
-import { readSettledCalibration, savePrediction } from "@/lib/worker/store";
+import { readMarketMovements, readSettledCalibration, savePrediction } from "@/lib/worker/store";
 import { calibrate, type SettledCall } from "@/lib/desk/calibrate";
 
 export type Watched = {
@@ -23,6 +23,7 @@ export type EdgeBoard = {
   waiting: number;
   plays: Play[];
   watched: Watched[];
+  movements: { id: string; sport: string; title: string; previousAsk: number; currentAsk: number; moveCents: number; observedAt: string }[];
   note: string;
 };
 
@@ -365,12 +366,14 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
     }
   }
   plays.sort((a, b) => b.fairCents - b.askCents - (a.fairCents - a.askCents));
+  const movements = await readMarketMovements().catch(() => []);
   const board: EdgeBoard = {
     fetchedAt: new Date().toISOString(),
     checked: checked.n,
     waiting: waiting.n,
     plays,
     watched,
+    movements,
     note: notes.filter((item, index) => notes.indexOf(item) === index).join(" "),
   };
   cache = { at: Date.now(), board };
