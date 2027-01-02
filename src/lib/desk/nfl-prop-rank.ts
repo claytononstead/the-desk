@@ -121,7 +121,7 @@ export function parseNflGameLog(data: Record<string, unknown>, position = ""): N
   if (yds.length > 1 && ["RB", "FB", "HB"].includes(pos)) indices.passYds = -1;
   if (td.length > 1) {
     if (pos === "QB") { indices.rushTds = -1; indices.recTds = -1; }
-    else if (["RB", "FB", "HB"].includes(pos)) { indices.passTds = -1; indices.recTds = -1; }
+    else if (["RB", "FB", "HB"].includes(pos)) { indices.passTds = -1; }
     else if (["WR", "TE"].includes(pos)) { indices.passTds = -1; indices.rushTds = -1; }
   }
   const seasonTypes = Array.isArray(data.seasonTypes) ? data.seasonTypes as Record<string, unknown>[] : [];
