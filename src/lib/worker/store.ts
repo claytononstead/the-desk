@@ -11,6 +11,8 @@ import {
   pgReadOpenPredictions,
   pgSettlePrediction,
   pgReadPredictionPerformance,
+  pgReadSettledCalibration,
+  type SettledCalibrationRow,
   type PredictionPerformance,
   type PredictionRecord,
 } from "@/lib/worker/store-pg";
@@ -187,4 +189,11 @@ export function readPredictionPerformance(): Promise<PredictionPerformance[]> {
     throw new Error("Prediction performance currently requires PostgreSQL.");
   }
   return pgReadPredictionPerformance();
+}
+
+export function readSettledCalibration(): Promise<SettledCalibrationRow[]> {
+  if (!usesPostgres()) {
+    return Promise.resolve([]);
+  }
+  return pgReadSettledCalibration();
 }
