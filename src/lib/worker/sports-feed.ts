@@ -20,6 +20,28 @@ type RosterSnapshot = {
   }[];
 };
 
+type NbaPlayerStat = {
+  id: string;
+  name: string;
+  team: string;
+  position: string;
+  games: number;
+  ppg: number;
+  rpg: number;
+  apg: number;
+  spg: number;
+  bpg: number;
+};
+
+type NbaStatsSnapshot = {
+  sport: "nba";
+  source: string;
+  season: string;
+  refreshedAt: string;
+  totalPlayers: number;
+  players: NbaPlayerStat[];
+};
+
 const FEEDS = [
   {
     sport: "nba" as const,
@@ -144,22 +166,134 @@ async function refreshLeague(
   };
 }
 
-/** Refresh and save validated NBA and NFL roster snapshots. */
+async function refreshNbaPlayerStats(): Promise<NbaStatsSnapshot> {
+  const base =
+    "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete";
+
+  const firstPage = await fetchJson(`${base}?limit=50`);
+  const pages = Number(firstPage?.pagination?.pages);
+
+  if (!Number.isInteger(pages) || pages < 1 || pages > 20) {
+    throw new Error("NBA statistics pagination is invalid");
+  }
+
+  const pageData = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, index) =>
+      fetchJson(`${base}?limit=50&page=${index + 2}`)
+    ),
+  );
+
+  const allPages = [firstPage, ...pageData];
+  const players: NbaPlayerStat[] = [];
+
+  for (const page of allPages) {
+    const categories = page?.categories;
+    const athletes = page?.athletes;
+
+    if (!Array.isArray(categories) || !Array.isArray(athletes)) {
+      throw new Error("NBA statistics response has an unexpected format");
+    }
+
+    const categoryIndexes = {
+      general: categories.findIndex((item: any) => item.name === "general"),
+      offensive: categories.findIndex((item: any) => item.name === "offensive"),
+      defensive: categories.findIndex((item: any) => item.name === "defensive"),
+    };
+
+    if (Object.values(categoryIndexes).some((index) => index < 0)) {
+      throw new Error("NBA statistics categories are incomplete");
+    }
+
+    for (const entry of athletes) {
+      const athlete = entry?.athlete;
+      const general = entry.categories?.[categoryIndexes.general]?.values;
+      const offensive = entry.categories?.[categoryIndexes.offensive]?.values;
+      const defensive = entry.categories?.[categoryIndexes.defensive]?.values;
+
+      if (
+        !athlete?.id ||
+        !athlete?.displayName ||
+        !Array.isArray(general) ||
+        !Array.isArray(offensive) ||
+        !Array.isArray(defensive) ||
+        general.length < 12 ||
+        offensive.length < 12 ||
+        defensive.length < 2
+      ) {
+        continue;
+      }
+
+      const stat: NbaPlayerStat = {
+        id: String(athlete.id),
+        name: athlete.displayName,
+        team: String(athlete.teamShortName ?? ""),
+        position: String(athlete.position?.abbreviation ?? ""),
+        games: Number(general[0]),
+        ppg: Number(offensive[0]),
+        rpg: Number(general[11]),
+        apg: Number(offensive[10]),
+        spg: Number(defensive[0]),
+        bpg: Number(defensive[1]),
+      };
+
+      if (
+        !Object.values(stat).slice(4).every(
+          (value) => Number.isFinite(value) && value >= 0,
+        )
+      ) {
+        continue;
+      }
+
+      players.push(stat);
+    }
+  }
+
+  const uniquePlayers = [
+    ...new Map(players.map((player) => [player.id, player])).values(),
+  ];
+
+  const expectedCount = Number(firstPage?.pagination?.count);
+
+  if (
+    uniquePlayers.length < 250 ||
+    uniquePlayers.length > expectedCount
+  ) {
+    throw new Error(
+      `NBA stats validation failed: received ${uniquePlayers.length} unique players; expected approximately ${expectedCount}`,
+    );
+  }
+
+  return {
+    sport: "nba",
+    source: "ESPN",
+    season: String(firstPage?.currentSeason?.displayName ?? "unknown"),
+    refreshedAt: new Date().toISOString(),
+    totalPlayers: uniquePlayers.length,
+    players: uniquePlayers,
+  };
+}
+
+/** Refresh and save validated NBA and NFL rosters and NBA player statistics. */
 export async function refreshSportsFeeds(): Promise<{
   nbaTeams: number;
   nflTeams: number;
+  nbaPlayers: number;
   refreshedAt: string;
 }> {
-  const [nba, nfl] = await Promise.all(
-    FEEDS.map((feed) => refreshLeague(feed)),
-  );
+  const [nba, nfl, nbaStats] = await Promise.all([
+    refreshLeague(FEEDS[0]),
+    refreshLeague(FEEDS[1]),
+    refreshNbaPlayerStats(),
+  ]);
 
   await saveFeedSnapshot("nba-rosters", nba);
   await saveFeedSnapshot("nfl-rosters", nfl);
+  await saveFeedSnapshot("nba-player-stats", nbaStats);
 
   return {
     nbaTeams: nba.teams.length,
     nflTeams: nfl.teams.length,
+    nbaPlayers: nbaStats.totalPlayers,
     refreshedAt: new Date().toISOString(),
   };
 }
