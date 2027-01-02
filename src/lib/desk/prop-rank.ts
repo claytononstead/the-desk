@@ -4,6 +4,8 @@ import { NBA_TEAMS, nbaRatingsFresh } from "@/lib/sim/data";
 import type { SimResult } from "@/lib/sim/types";
 import type { PropPack, SlateGame } from "@/lib/slate/build";
 
+export const PROP_SIMULATIONS = 10_000;
+
 export type PropPick = {
   id: string;
   title: string;
@@ -29,6 +31,7 @@ export type PropPick = {
   oppAbbr: string;
   overShare: number;
   athleteId: string;
+  draws: number;
 };
 
 export type PropCall = {
@@ -246,6 +249,7 @@ bins: drawn.bins,
         oppAbbr: opp.id,
         overShare: over,
         athleteId: player.id,
+        draws: drawn.draws,
       });
     }
   }
@@ -282,9 +286,10 @@ function drawProp(input: {
   avgMinutes: number;
   blowRate: number;
   foulRate: number;
+  draws: number;
 } {
   const rand = mulberry32(input.seed);
-  const n = 600;
+  const n = PROP_SIMULATIONS;
  const samples: number[] = [];
 const minuteSamples: number[] = [];
 let blowCount = 0;
@@ -324,6 +329,7 @@ return {
   avgMinutes,
   blowRate: blowCount / n,
   foulRate: foulCount / n,
+  draws: n,
 };
 }
 
