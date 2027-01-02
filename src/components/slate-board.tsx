@@ -189,7 +189,7 @@ useEffect(() => {
       if (!market || !side || !game.eventStart || !Number.isFinite(Date.parse(game.eventStart))) return [];
       if (market !== "moneyline" && !Number.isFinite(rawLine)) return [];
       return [{
-        id: game.sport + ":" + game.id + ":" + key,
+        id: game.sport + ":" + game.id + ":" + market + ":" + side,
         eventId: game.id,
         sport: game.sport,
         game: game.awayAbbr + " @ " + game.homeAbbr,
