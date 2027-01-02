@@ -10,6 +10,8 @@ import {
   pgSavePrediction,
   pgReadOpenPredictions,
   pgSettlePrediction,
+  pgReadPredictionPerformance,
+  type PredictionPerformance,
   type PredictionRecord,
 } from "@/lib/worker/store-pg";
 
@@ -178,4 +180,11 @@ export function settlePrediction(
     throw new Error("Prediction history currently requires PostgreSQL.");
   }
   return pgSettlePrediction(id, result);
+}
+
+export function readPredictionPerformance(): Promise<PredictionPerformance[]> {
+  if (!usesPostgres()) {
+    throw new Error("Prediction performance currently requires PostgreSQL.");
+  }
+  return pgReadPredictionPerformance();
 }
