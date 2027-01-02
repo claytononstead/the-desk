@@ -1352,7 +1352,7 @@ function toSide(
       defEpa: 0,
       players,
     };
-  
+  }
 
   const team = NFL_TEAMS.find((row) => row.id === abbr);
   if (!team) return null;
