@@ -1,4 +1,4 @@
-import { addTicket, bankrollOf, markJob, readBook, rememberChecked } from "@/lib/worker/store";
+import { addTicket, bankrollOf, markJob, readBook, rememberChecked, savePrediction } from "@/lib/worker/store";
 import { devigPair, toDecimal } from "@/lib/desk/price";
 import { bookOpen, paperStake } from "@/lib/desk/paper";
 import { NBA_BY_ID } from "@/lib/sim/data";
@@ -142,6 +142,31 @@ export async function runAutoBet(): Promise<AutoResult> {
         { key: "ml-home", title: `${homeAbbr} moneyline`, model: sim.homeWins / sim.n, american: homeAmerican, fair: homeFair, side: "home" as const },
         { key: "ml-away", title: `${awayAbbr} moneyline`, model: sim.awayWins / sim.n, american: awayAmerican, fair: awayFair, side: "away" as const },
       ];
+      const eventStart = String(comp.date ?? event.date ?? "");
+      const awayName = String((away?.team as Record<string, unknown> | undefined)?.displayName ?? awayAbbr);
+      const homeName = String((home?.team as Record<string, unknown> | undefined)?.displayName ?? homeAbbr);
+      if (Number.isFinite(Date.parse(eventStart))) {
+        for (const choice of choices) {
+          const ev = choice.model * toDecimal(choice.american) - 1;
+          const gap = choice.model - choice.fair;
+          await savePrediction({
+            id: `nba:${id}:moneyline:${choice.side}`,
+            eventId: id,
+            sport: "nba",
+            game: label,
+            market: "moneyline",
+            side: choice.side,
+            line: null,
+            title: choice.title + ` · ${label}`,
+            modelProbability: choice.model,
+            marketPrice: choice.fair,
+            recommended: ev >= 0.05 && ev <= 0.14 && gap >= 0.04,
+            eventStart,
+            awayTeam: awayName,
+            homeTeam: homeName,
+          });
+        }
+      }
       const play = choices
         .map((choice) => ({ ...choice, ev: choice.model * toDecimal(choice.american) - 1, gap: choice.model - choice.fair }))
         .filter((choice) => choice.ev >= 0.05 && choice.ev <= 0.14 && choice.gap >= 0.04)
