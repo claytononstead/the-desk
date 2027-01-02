@@ -95,7 +95,11 @@ export async function runSettlement(): Promise<string> {
   let predictionsUnsupported = 0;
 
   for (const prediction of predictions) {
-    if (!["nba", "nfl", "cbb", "nhl"].includes(prediction.sport)) {    const score = await finalScore(prediction.eventId, prediction.sport);
+    if (!["nba", "nfl", "cbb", "nhl"].includes(prediction.sport)) {
+      predictionsUnsupported += 1;
+      continue;
+    }
+    const score = await finalScore(prediction.eventId, prediction.sport);
 
     if (!score) {
       predictionsWaiting += 1;
