@@ -8,6 +8,7 @@ import { TennisBoard } from "@/components/tennis-board";
 import { DeskPersist } from "@/components/desk-persist";
 import { WorkerUptime } from "@/components/worker-uptime";
 import { loadPulse, type Pulse } from "@/lib/worker/server";
+import { SportCoverage } from "@/components/sport-coverage";
 
 const SPORTS: { id: DeskSport; label: string }[] = [
   { id: "nba", label: "NBA" },
@@ -100,6 +101,7 @@ export function BettingDesk() {
         </nav>
       </header>
       <PulseLine />
+      <SportCoverage />
       <WorkerUptime />
       {tab === "picks" ? (
         <>
