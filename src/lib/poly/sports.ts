@@ -30,6 +30,16 @@ export type DiscoveredSport = {
   recommendationEnabled: boolean;
 };
 
+export type DiscoveryCategory = "active" | "limited" | "research" | "not-modeled" | "unmapped";
+export type DiscoveryFilter = "all" | DiscoveryCategory;
+export type DiscoveryCounts = Record<DiscoveryCategory, number>;
+export type DiscoveryGroup = {
+  category: DiscoveryCategory;
+  modelSport: ModelSport | null;
+  label: string;
+  entries: DiscoveredSport[];
+};
+
 type Json = Record<string, unknown>;
 
 function asRows(value: unknown): Json[] {
@@ -76,6 +86,82 @@ function extractLeagues(row: Json): { slug: string; label: string }[] {
     if (!label || !slug || seen.has(slug)) return [];
     seen.add(slug);
     return [{ slug, label }];
+  });
+}
+
+export function discoveryCategory(sport: DiscoveredSport): DiscoveryCategory {
+  if (sport.recommendationEnabled) return "active";
+  switch (sport.readiness) {
+    case "recommendations": return "not-modeled";
+    case "limited": return "limited";
+    case "research": return "research";
+    case "disabled": return "not-modeled";
+    case "unmapped": return "unmapped";
+  }
+}
+
+export function discoveryCounts(sports: DiscoveredSport[]): DiscoveryCounts {
+  const counts: DiscoveryCounts = {
+    active: 0,
+    limited: 0,
+    research: 0,
+    "not-modeled": 0,
+    unmapped: 0,
+  };
+  for (const sport of sports) counts[discoveryCategory(sport)] += 1;
+  return counts;
+}
+
+export function filterSportDiscovery(
+  sports: DiscoveredSport[],
+  query: string,
+  category: DiscoveryFilter = "all",
+): DiscoveredSport[] {
+  const needle = query.trim().toLowerCase();
+  const readiness = new Map(SPORT_READINESS.map((row) => [row.id, row]));
+  return sports.filter((sport) => {
+    if (category !== "all" && discoveryCategory(sport) !== category) return false;
+    if (!needle) return true;
+    const fields = [
+      sport.slug,
+      sport.label,
+      sport.modelSport ? readiness.get(sport.modelSport)?.label ?? "" : "",
+      ...sport.leagues.flatMap((league) => [league.slug, league.label]),
+    ];
+    return fields.some((field) => field.toLowerCase().includes(needle));
+  });
+}
+
+export function groupSportDiscovery(sports: DiscoveredSport[]): DiscoveryGroup[] {
+  const grouped = new Map<DiscoveryCategory, Map<ModelSport | null, DiscoveredSport[]>>();
+  for (const sport of sports) {
+    const category = discoveryCategory(sport);
+    const byModel = grouped.get(category) ?? new Map<ModelSport | null, DiscoveredSport[]>();
+    const entries = byModel.get(sport.modelSport) ?? [];
+    entries.push(sport);
+    byModel.set(sport.modelSport, entries);
+    grouped.set(category, byModel);
+  }
+
+  const modelOrder = new Map(SPORT_READINESS.map((row, index) => [row.id, index]));
+  const categoryOrder: DiscoveryCategory[] = ["active", "limited", "research", "not-modeled", "unmapped"];
+  return categoryOrder.flatMap((category) => {
+    const byModel = grouped.get(category);
+    if (!byModel) return [];
+    return [...byModel.entries()]
+      .sort(([left], [right]) => {
+        if (left === null) return right === null ? 0 : 1;
+        if (right === null) return -1;
+        return (modelOrder.get(left) ?? 0) - (modelOrder.get(right) ?? 0);
+      })
+      .map(([modelSport, entries]) => ({
+        category,
+        modelSport,
+        label: modelSport
+          ? SPORT_READINESS.find((row) => row.id === modelSport)?.label ?? modelSport
+          : "Unmapped catalog",
+        entries,
+      }));
   });
 }
 
