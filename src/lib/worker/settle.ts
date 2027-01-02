@@ -1,4 +1,5 @@
 import { settlePaper } from "@/lib/desk/paper";
+import { gradeTennisCalls } from "@/lib/slate/tennis-grade";
 import {
   bankrollOf,
   markJob,
@@ -94,7 +95,23 @@ export async function runSettlement(): Promise<string> {
   let predictionsWaiting = 0;
   let predictionsUnsupported = 0;
 
+  const tennisPending = predictions.filter((prediction) => prediction.sport === "tennis");
+  if (tennisPending.length) {
+    const grades = await gradeTennisCalls(tennisPending.slice(0, 12).map((prediction) => ({
+      id: prediction.eventId,
+      pick: prediction.side === "away" ? prediction.awayTeam : prediction.homeTeam,
+    })));
+    const byEvent = new Map(grades.map((grade) => [grade.id, grade.grade]));
+    for (const prediction of tennisPending) {
+      const grade = byEvent.get(prediction.eventId);
+      if (!grade) { predictionsWaiting += 1; continue; }
+      const result = grade === "void" ? "push" : grade;
+      const once = await settlePrediction(prediction.id, result);
+      if (once === "settled") predictionsSettled += 1;
+    }
+  }
   for (const prediction of predictions) {
+    if (prediction.sport === "tennis") continue;
     if (!["nba", "nfl", "cbb", "nhl"].includes(prediction.sport)) {
       predictionsUnsupported += 1;
       continue;
