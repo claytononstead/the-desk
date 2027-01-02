@@ -53,7 +53,7 @@ export const recordPredictionHistory = createServerFn({ method: "POST" })
     return {
       rows: rows.slice(0, 100).map((value) => {
         const row = value as Partial<PredictionRecord>;
-        const allowedSport = ["nba", "nfl", "nhl", "cbb", "tennis"].includes(String(row.sport));
+        const allowedSport = ["nba", "nfl", "nhl", "cbb"].includes(String(row.sport));
         const allowedMarket = ["moneyline", "spread", "total"].includes(String(row.market));
         const allowedSide = ["home", "away", "over", "under"].includes(String(row.side));
         if (!row.id || !row.eventId || !allowedSport || !allowedMarket || !allowedSide) {
