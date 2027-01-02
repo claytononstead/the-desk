@@ -23,7 +23,7 @@ export type EdgeBoard = {
   waiting: number;
   plays: Play[];
   watched: Watched[];
-  movements: { id: string; sport: string; title: string; previousAsk: number; currentAsk: number; moveCents: number; observedAt: string }[];
+  movements: { id: string; sport: string; title: string; previousAsk: number; currentAsk: number; moveCents: number; edgeNowCents: number; edgeGone: boolean; observedAt: string }[];
   note: string;
 };
 
