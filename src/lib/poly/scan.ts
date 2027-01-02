@@ -4,7 +4,7 @@ import { stableHash } from "@/lib/sim/rng";
 import { simulateNfl } from "@/lib/sim/nfl";
 import type { PlayerInput, SideInput } from "@/lib/sim/types";
 import { buildCollege, type CollegeGame } from "@/lib/slate/ncaab";
-import { confidentPlay, type Candidate, type Play, type SportId } from "./filter";
+import { confidentPlay, recommendationBlockReason, type Candidate, type Play, type SportId } from "./filter";
 import { readMarketMovements, readSettledCalibration, savePrediction } from "@/lib/worker/store";
 import { calibrate, type SettledCall } from "@/lib/desk/calibrate";
 
@@ -614,9 +614,8 @@ const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:$
         title,
         ask,
         model,
-        reason: base.sport === "cbb" && market === "moneyline"
-          ? "Watch only: college moneylines use a basic win-record model that has not been validated against historical games."
-          : "Did not clear every recommendation and risk filter. Research only, not a bet.",
+        reason: recommendationBlockReason(candidate) ??
+          "Did not clear every recommendation and risk filter. Research only, not a bet.",
       });
     }
 
