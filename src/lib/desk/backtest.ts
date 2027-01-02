@@ -5,6 +5,8 @@ export type BacktestCall = {
   sport: string;
   market: string;
   eventStart: string;
+  predictionAt: string;
+  settledAt?: string | null;
   rawModelProbability: number;
   marketPrice: number;
   result: "hit" | "miss" | "push" | null;
@@ -33,6 +35,7 @@ export function walkForwardBacktest(calls: BacktestCall[]): WalkForwardRow[] {
   const ordered = calls
     .filter((row) =>
       Number.isFinite(Date.parse(row.eventStart)) &&
+      Number.isFinite(Date.parse(row.predictionAt)) &&
       Number.isFinite(row.rawModelProbability) &&
       row.rawModelProbability >= 0 &&
       row.rawModelProbability <= 1 &&
@@ -41,7 +44,7 @@ export function walkForwardBacktest(calls: BacktestCall[]): WalkForwardRow[] {
       row.marketPrice < 1,
     )
     .slice()
-    .sort((a, b) => Date.parse(a.eventStart) - Date.parse(b.eventStart) || a.id.localeCompare(b.id));
+    .sort((a, b) => Date.parse(a.predictionAt) - Date.parse(b.predictionAt) || a.id.localeCompare(b.id));
 
   const groups = new Map<string, {
     raw: number[];
@@ -52,12 +55,12 @@ export function walkForwardBacktest(calls: BacktestCall[]): WalkForwardRow[] {
     calibrationSamples: number[];
   }>();
 
-  const history: (SettledCall & { sport: string; market: string; eventStart: number })[] = [];
+  const history: (SettledCall & { sport: string; market: string; settledAt: number })[] = [];
   for (const call of ordered) {
-    const start = Date.parse(call.eventStart);
+    const predictionAt = Date.parse(call.predictionAt);
     const key = `${call.sport}:${call.market}`;
     const group = groups.get(key) ?? { raw: [], calibrated: [], market: [], roi: [], clv: [], calibrationSamples: [] };
-    const prior = history.filter((row) => row.eventStart < start);
+    const prior = history.filter((row) => row.settledAt <= predictionAt);
     const adjusted = calibrate(
       call.rawModelProbability,
       call.sport,
@@ -92,7 +95,7 @@ export function walkForwardBacktest(calls: BacktestCall[]): WalkForwardRow[] {
         market: call.market,
         model: call.rawModelProbability,
         hit: call.result === "hit",
-        eventStart: start,
+        settledAt: Date.parse(call.settledAt || call.eventStart),
       });
     }
     groups.set(key, group);
