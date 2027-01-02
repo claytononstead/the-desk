@@ -4,6 +4,7 @@ import { bestBySport, topOverall, type RankInput } from "./best.ts";
 import { calibrate } from "./calibrate.ts";
 import { devigPair, impliedAmerican, toDecimal } from "./price.ts";
 import { stableHash } from "../sim/rng.ts";
+import { blendPerMinuteRate } from "./prop-rank.ts";
 
 function rankInput(overrides: Partial<RankInput> = {}): RankInput {
   return {
@@ -81,4 +82,23 @@ test("simulation seeds are stable and distinguish different player/stat identifi
   assert.notEqual(stableHash("game:Player A:PTS"), stableHash("game:PTS:Player A"));
   assert.notEqual(stableHash("game:Player A:PTS"), stableHash("game:Player B:PTS"));
   assert.ok(stableHash("game:Player A:PTS") >= 0);
+});
+
+
+test("recent prop rates are shrunk more with small samples", () => {
+  const fiveGame = blendPerMinuteRate(0.5, 1, 5);
+  const fifteenGame = blendPerMinuteRate(0.5, 1, 15);
+  assert.ok(fiveGame > 0.5 && fiveGame < fifteenGame);
+  assert.ok(fifteenGame < 1);
+});
+
+test("season baseline is retained when recent data is missing or invalid", () => {
+  assert.equal(blendPerMinuteRate(0.5, 1, 0), 0.5);
+  assert.equal(blendPerMinuteRate(0.5, Number.NaN, 10), 0.5);
+  assert.equal(blendPerMinuteRate(0.5, 1, -2), 0.5);
+});
+
+test("rate blending handles invalid season baselines safely", () => {
+  assert.equal(blendPerMinuteRate(Number.NaN, 1, 10), 0);
+  assert.equal(blendPerMinuteRate(-1, 1, 10), 0);
 });
