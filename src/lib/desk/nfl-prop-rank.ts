@@ -251,7 +251,7 @@ export function buildNflPropPicks(
       const history = (logs[player.id] ?? [])
         .map((row) => row[stat.key])
         .filter((value): value is number => value != null && Number.isFinite(value));
-      const minGames = stat.touchdown ? 9 : 6;
+      const minGames = stat.touchdown ? 10 : 8;
       if (history.length < minGames) continue;
       const pair = pairLine(player.lines);
       if (!pair) continue;
@@ -261,21 +261,28 @@ export function buildNflPropPicks(
       const underCount = distribution.filter((value) => value < pair.line).length;
       const pushCount = distribution.length - overCount - underCount;
       const decisions = Math.max(1, distribution.length - pushCount);
-      const over = overCount / decisions;
-      const under = underCount / decisions;
-      const side = over >= 0.5 ? "over" : "under";
-      const probability = side === "over" ? over : under;
-      const price = side === "over" ? pair.over : pair.under;
-      const opposite = side === "over" ? pair.under : pair.over;
-      const odds = parseAmerican(price);
-      const oppositeOdds = parseAmerican(opposite);
-      if (odds == null || oppositeOdds == null) continue;
-      const fair = devigPair(odds, oppositeOdds);
+      const rawOver = overCount / decisions;
+      const rawUnder = underCount / decisions;
+      const overOdds = parseAmerican(pair.over);
+      const underOdds = parseAmerican(pair.under);
+      if (overOdds == null || underOdds == null) continue;
+      const fair = devigPair(overOdds, underOdds);
+      // Small player samples are pulled toward the market rather than treated as certainty.
+      const sampleWeight = values.length / (values.length + 8);
+      const overProbability = fair.fairA + sampleWeight * (rawOver - fair.fairA);
+      const underProbability = fair.fairB + sampleWeight * (rawUnder - fair.fairB);
+      const overEdge = overProbability - fair.fairA;
+      const underEdge = underProbability - fair.fairB;
+      const overEv = overProbability * toDecimal(overOdds) - 1;
+      const underEv = underProbability * toDecimal(underOdds) - 1;
+      const side = overEdge >= underEdge ? "over" : "under";
+      const probability = side === "over" ? overProbability : underProbability;
       const marketProbability = side === "over" ? fair.fairA : fair.fairB;
       const edge = probability - marketProbability;
-      const ev = probability * toDecimal(odds) - 1;
-      // Touchdown and interception props are much noisier: require stronger evidence.
-      if (edge < (stat.touchdown ? 0.07 : 0.045) || ev < (stat.touchdown ? 0.08 : 0.04) || ev > 0.35) continue;
+      const price = side === "over" ? pair.over : pair.under;
+      const ev = side === "over" ? overEv : underEv;
+      // Touchdowns and interceptions need larger samples and materially stronger edges.
+      if (edge < (stat.touchdown ? 0.08 : 0.05) || ev < (stat.touchdown ? 0.10 : 0.05) || ev > 0.30) continue;
       const recentMean = values.reduce((sum, value) => sum + value, 0) / values.length;
       const projection = distribution.reduce((sum, value) => sum + value, 0) / distribution.length;
       const hitRate = values.filter((value) => side === "over" ? value > pair.line : value < pair.line).length / values.length;
@@ -295,7 +302,7 @@ export function buildNflPropPicks(
         sample: values.length,
         recentMean,
         recentHitRate: hitRate,
-        note: `Weighted empirical distribution from ${values.length} recent games. No invented snap, route, target-share, or injury adjustment. This is a screening estimate, not a calibrated probability; wait for independent grading before treating it as a proven edge.`,
+        note: `Weighted empirical distribution from ${values.length} recent games, shrunk ${Math.round(sampleWeight * 100)}% toward the no-vig market. No invented snap, route, target-share, or injury adjustment. Screening estimate only; it is not calibrated until independently graded.`,
       });
     }
   }
