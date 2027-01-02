@@ -204,7 +204,7 @@ if (!box) {
     <section className="mt-4">
       <h2 className="font-mono text-xs uppercase tracking-widest text-ink">Permanent prediction history</h2>
       <p className="mt-1 text-sm text-muted">
-        Database-logged predictions across supported sports and markets, including passes. Results are grouped by sport, market, and recommendation status. Pushes are excluded from hit rate and Brier score. CLV compares the entry ask with the last recorded pregame midpoint; it appears only when quote snapshots exist. Paper return is calculated only for settled recommended Polymarket picks, before fees or slippage.
+        Database-logged predictions across supported sports and markets, including passes. Results are grouped by sport, market, and recommendation status. Pushes are excluded from hit rate and Brier score. CLV compares the entry midpoint with the last recorded pregame midpoint; it appears only when quote snapshots exist. Paper return is calculated only for settled recommended Polymarket picks, before fees or slippage.
       </p>
       {historical.length === 0 ? (
         <p className="mt-3 text-sm text-muted">No settled database predictions yet. New eligible NBA games are recorded as the paper worker scans them when PostgreSQL is connected.</p>
