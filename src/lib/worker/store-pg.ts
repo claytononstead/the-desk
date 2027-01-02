@@ -224,6 +224,10 @@ export async function pgSavePrediction(
   if (!Number.isFinite(row.modelProbability) || row.modelProbability < 0 || row.modelProbability > 1) {
     throw new Error("Prediction model probability must be between 0 and 1.");
   }
+  const rawProbability = row.rawModelProbability ?? row.modelProbability;
+  if (!Number.isFinite(rawProbability) || rawProbability < 0 || rawProbability > 1) {
+    throw new Error("Raw prediction probability must be between 0 and 1.");
+  }
   if (!Number.isFinite(row.marketPrice) || row.marketPrice <= 0 || row.marketPrice >= 1) {
     throw new Error("Prediction market ask must be strictly between 0 and 1.");
   }
@@ -257,7 +261,7 @@ export async function pgSavePrediction(
       row.line,
       row.title,
       row.modelProbability,
-      row.rawModelProbability ?? row.modelProbability,
+      rawProbability,
       row.marketPrice,
       row.recommended,
       row.eventStart,
