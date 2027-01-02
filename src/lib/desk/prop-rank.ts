@@ -153,7 +153,9 @@ const recentMinutes = history.length
   ? history.reduce((sum, row) => sum + row.minutes, 0) / history.length
   : role.minutes;
 
-const roleMinutes = recentMinutes;
+// Recent minutes carry useful role news, but a five-game stretch is noisy.
+// Shrink the recent average toward the season role prior until the sample grows.
+const roleMinutes = blendPerMinuteRate(role.minutes, recentMinutes, history.length);
 
 const weighted = history.reduce(
   (sum, row, index) => {
