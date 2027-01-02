@@ -6,6 +6,13 @@ import { loadClub } from "@/lib/slate/nhl";
 import { buildSlate, type SlateGame } from "@/lib/slate/build";
 import type { RankInput } from "./best";
 
+function seedOf(value: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  }
+  return hash >>> 0;
+}
 function side(abbr: string, gf: number, ga: number): SideInput {
   return { id: abbr, label: abbr, ortg: gf, drtg: ga, pace: 0, offEpa: 0, defEpa: 0, players: [] };
 }
@@ -25,7 +32,7 @@ function rankGame(game: SlateGame, homeGf: number, homeGa: number, awayGf: numbe
     home: side(game.homeAbbr, homeGf, homeGa),
     away: side(game.awayAbbr, awayGf, awayGa),
     n: 600,
-    seed: 20261231,
+    seed: seedOf(game.id),
     homeField: true,
     spread: game.spreadHome == null ? null : Number(game.spreadHome),
     totalLine: game.total == null ? null : Number(game.total),
