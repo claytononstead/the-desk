@@ -1,6 +1,6 @@
 import { devigPair, formatAmerican, parseAmerican, toDecimal } from "@/lib/desk/price";
 import { mulberry32, stableHash } from "@/lib/sim/rng";
-import type { PropMarket, PropPlayer, PropLine } from "@/lib/slate/build";
+import type { PropMarket, PropLine } from "@/lib/slate/build";
 
 export type NflGameLog = {
   date: string;
@@ -94,13 +94,36 @@ function statAliases(key: StatKey): string[] {
  * Parse ESPN's athlete game-log response. The stat columns differ by position;
  * callers must still reject a market when its required column is absent.
  */
-export function parseNflGameLog(data: Record<string, unknown>): NflGameLog[] {
+export function parseNflGameLog(data: Record<string, unknown>, position = ""): NflGameLog[] {
   const labels = (Array.isArray(data.labels) ? data.labels : Array.isArray(data.names) ? data.names : []) as string[];
   if (!labels.length) return [];
-  const indices = Object.fromEntries(
-    (Object.keys(MARKET_STATS.reduce((out, row) => ({ ...out, [row.key]: true }), {})) as StatKey[])
-      .map((key) => [key, indexOf(labels, statAliases(key))]),
-  ) as Record<StatKey, number>;
+  const all = (alias: string) => labels.map(normalize).flatMap((label, index) => label === normalize(alias) ? [index] : []);
+  const first = (aliases: string[]) => indexOf(labels, aliases);
+  const yds = all("YDS");
+  const td = all("TD");
+  const pos = position.toUpperCase();
+  const indices: Record<StatKey, number> = {
+    passYds: first(["passingYards", "passYards", ...(pos === "QB" ? ["YDS"] : [])]),
+    passAttempts: first(["passAttempts", "passingAttempts", ...(pos === "QB" ? ["ATT"] : [])]),
+    completions: first(["completions", ...(pos === "QB" ? ["CMP"] : [])]),
+    passTds: first(["passingTouchdowns", "passTD", ...(pos === "QB" ? ["TD"] : [])]),
+    interceptions: first(["interceptions", ...(pos === "QB" ? ["INT"] : [])]),
+    rushYds: first(["rushingYards", "rushYards", ...(["RB", "FB", "HB"].includes(pos) ? ["YDS"] : [])]),
+    rushAttempts: first(["rushingAttempts", "rushAttempts", ...(["RB", "FB", "HB"].includes(pos) ? ["CAR", "ATT"] : [])]),
+    rushTds: first(["rushingTouchdowns", "rushTD", ...(["RB", "FB", "HB"].includes(pos) ? ["TD"] : [])]),
+    recYds: first(["receivingYards", "recYards", ...(["WR", "TE", "RB", "FB", "HB"].includes(pos) ? ["YDS"] : [])]),
+    receptions: first(["receptions", ...(pos !== "QB" ? ["REC"] : [])]),
+    targets: first(["targets", "TGT", "TGTS"]),
+    recTds: first(["receivingTouchdowns", "recTD", ...(["WR", "TE", "RB", "FB", "HB"].includes(pos) ? ["TD"] : [])]),
+  };
+  // A generic YDS/TD label is only assigned when position disambiguates it.
+  if (yds.length > 1 && !["RB", "FB", "HB"].includes(pos)) indices.recYds = -1;
+  if (yds.length > 1 && ["RB", "FB", "HB"].includes(pos)) indices.passYds = -1;
+  if (td.length > 1) {
+    if (pos === "QB") { indices.rushTds = -1; indices.recTds = -1; }
+    else if (["RB", "FB", "HB"].includes(pos)) { indices.passTds = -1; indices.recTds = -1; }
+    else if (["WR", "TE"].includes(pos)) { indices.passTds = -1; indices.rushTds = -1; }
+  }
   const seasonTypes = Array.isArray(data.seasonTypes) ? data.seasonTypes as Record<string, unknown>[] : [];
   const regular = seasonTypes.find((row) => /regular/i.test(String(row.displayName ?? ""))) ?? seasonTypes[0];
   const categories = Array.isArray(regular?.categories) ? regular.categories as Record<string, unknown>[] : [];
@@ -132,12 +155,24 @@ export function parseNflGameLog(data: Record<string, unknown>): NflGameLog[] {
 export async function recentNflLog(id: string): Promise<NflGameLog[]> {
   if (!id) return [];
   try {
-    const response = await fetch(
-      `https://site.api.espn.com/apis/common/v3/sports/football/nfl/athletes/${encodeURIComponent(id)}/gamelog`,
-      { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) },
-    );
+    const [response, profileResponse] = await Promise.all([
+      fetch(
+        `https://site.api.espn.com/apis/common/v3/sports/football/nfl/athletes/${encodeURIComponent(id)}/gamelog`,
+        { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) },
+      ),
+      fetch(
+        `https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/${encodeURIComponent(id)}?lang=en`,
+        { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) },
+      ).catch(() => null),
+    ]);
     if (!response.ok) return [];
-    return parseNflGameLog(await response.json() as Record<string, unknown>);
+    let position = "";
+    if (profileResponse?.ok) {
+      const profile = await profileResponse.json() as Record<string, unknown>;
+      const pos = profile.position && typeof profile.position === "object" ? profile.position as Record<string, unknown> : {};
+      position = String(pos.abbreviation ?? pos.name ?? "");
+    }
+    return parseNflGameLog(await response.json() as Record<string, unknown>, position);
   } catch {
     return [];
   }
