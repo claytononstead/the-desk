@@ -391,8 +391,8 @@ if (openPlayers.length) {
   const homeSpread = homeLine(spreadQuote, event);
   const sim =
     sport === "nba"
-      ? simulateNba({ home, away, n: 500, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null })
-      : simulateNfl({ home, away, n: 400, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null });
+      ? simulateNba({ home, away, n: 10000 , seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null })
+      : simulateNfl({ home, away, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null });
   const n = sim.n;
   const awayWin = sim.awayWins / n;
   const homeWin = sim.homeWins / n;
@@ -496,7 +496,7 @@ const predictionSide =
 if (!predictionSide) continue;
 const line = side.line ?? null;
 const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:${line === null ? "none" : line}`;
-    const sims = base.sport === "nba" ? 500 : base.sport === "nfl" ? 400 : 0;
+    const sims = base.sport === "nba" ? 10000 : base.sport === "nfl" ? 10000 : 0;
     const raw = side.model;
     const method =
       sims === 0
