@@ -1,3 +1,4 @@
+import { loadFeedSnapshot } from "@/lib/worker/feed-store";
 import { createServerFn } from "@tanstack/react-start";
 import { buildForm, buildProps, buildSlate, type SlateSport } from "./build";
 import { buildTennis } from "./tennis";
@@ -112,3 +113,7 @@ export const loadCard = createServerFn({ method: "POST" })
     return { form, pack };
   });
 
+export const loadNbaPlayerStats = createServerFn({ method: "POST" })
+  .handler(async () => {
+    return loadFeedSnapshot("nba-player-stats");
+  });
