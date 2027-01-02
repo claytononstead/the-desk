@@ -348,6 +348,51 @@ export async function pgReadSettledCalibration(): Promise<SettledCalibrationRow[
   }));
 }
 
+
+export type MarketMovement = {
+  id: string;
+  sport: string;
+  title: string;
+  previousAsk: number;
+  currentAsk: number;
+  moveCents: number;
+  observedAt: string;
+};
+
+export async function pgReadMarketMovements(): Promise<MarketMovement[]> {
+  const result = await pool().query(
+    `WITH recent AS (
+       SELECT s.prediction_id, s.observed_at, s.ask,
+         LAG(s.ask) OVER (PARTITION BY s.prediction_id ORDER BY s.observed_at) AS previous_ask,
+         ROW_NUMBER() OVER (PARTITION BY s.prediction_id ORDER BY s.observed_at DESC) AS newest
+       FROM prediction_price_snapshots s
+       JOIN prediction_history p ON p.id = s.prediction_id
+       WHERE p.result IS NULL
+         AND p.event_start > now()
+         AND s.observed_at > now() - interval '48 hours'
+     )
+     SELECT p.id, p.sport, p.title, r.previous_ask, r.ask, r.observed_at
+     FROM recent r
+     JOIN prediction_history p ON p.id = r.prediction_id
+     WHERE r.newest = 1
+       AND r.previous_ask IS NOT NULL
+       AND ABS(r.ask - r.previous_ask) >= 0.02
+     ORDER BY ABS(r.ask - r.previous_ask) DESC
+     LIMIT 30`,
+  );
+  return result.rows.map((row) => ({
+    id: String(row.id),
+    sport: String(row.sport),
+    title: String(row.title),
+    previousAsk: num(row.previous_ask) ?? 0,
+    currentAsk: num(row.ask) ?? 0,
+    moveCents: Math.round(((num(row.ask) ?? 0) - (num(row.previous_ask) ?? 0)) * 100),
+    observedAt: row.observed_at instanceof Date
+      ? row.observed_at.toISOString()
+      : new Date(row.observed_at).toISOString(),
+  }));
+}
+
 export type PredictionPerformance = {
   sport: string;
   market: string;
