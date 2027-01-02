@@ -20,7 +20,7 @@ let loaded = false;
 let loading: Promise<void> | null = null;
 
 function norm(name: string): string {
-  return name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z\\s]/g, " ").replace(/\\s+/g, " ").trim();
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function surfaceName(value: unknown): string {
