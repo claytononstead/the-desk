@@ -13,7 +13,7 @@ import {
   type PredictionRecord,
 } from "@/lib/worker/store-pg";
 
-export type JobName = "scan" | "settle" | "health";
+export type JobName = "scan" | "settle" | "health" | "refresh";
 
 type JobBeat = { at: string; note: string };
 
