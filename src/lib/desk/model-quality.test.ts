@@ -154,3 +154,15 @@ test("college moneylines stay watch-only until the record model is validated", (
   assert.equal(confidentPlay(candidate), null);
   assert.ok(confidentPlay({ ...candidate, sport: "nba" }) !== null);
 });
+
+test("calibration never mixes underdog probabilities into the 60 percent bucket", () => {
+  const rows = Array.from({ length: 40 }, () => ({
+    sport: "cbb",
+    market: "moneyline",
+    model: 0.65,
+    hit: true,
+  }));
+  const result = calibrate(0.26, "cbb", "moneyline", rows);
+  assert.equal(result.probability, 0.26);
+  assert.match(result.note, /0–9%|20–29%/);
+});
