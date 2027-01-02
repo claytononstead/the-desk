@@ -1,47 +1,49 @@
 
+import { createFileRoute } from "@tanstack/react-router";
 import { refreshSportsFeeds } from "@/lib/worker/sports-feed";
 import { recordJobRun } from "@/lib/worker/uptime";
-import { jobRequestAllowed } from "@/lib/worker/auth";
+import { jobDenied, jobRequestAllowed } from "@/lib/worker/job-auth";
 
-export async function GET(request: Request): Promise<Response> {
-  const startedAt = new Date();
+export const Route = createFileRoute("/api/jobs/refresh")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        if (!jobRequestAllowed(request)) return jobDenied();
 
-  if (!jobRequestAllowed(request)) {
-    return Response.json(
-      { ok: false, error: "Unauthorized" },
-      { status: 401 },
-    );
-  }
+        const startedAt = new Date();
 
-  try {
-    const result = await refreshSportsFeeds();
+        try {
+          const result = await refreshSportsFeeds();
 
-    await recordJobRun({
-      name: "refresh",
-      startedAt,
-      ok: true,
-      note: `NBA teams: ${result.nbaTeams}; NFL teams: ${result.nflTeams}`,
-    });
+          await recordJobRun({
+            name: "refresh",
+            startedAt,
+            ok: true,
+            note: `NBA teams: ${result.nbaTeams}; NFL teams: ${result.nflTeams}`,
+          });
 
-    return Response.json({
-      ok: true,
-      ...result,
-    });
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Unknown refresh error";
+          return Response.json({
+            ok: true,
+            ...result,
+          });
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "Unknown refresh error";
 
-    await recordJobRun({
-      name: "refresh",
-      startedAt,
-      ok: false,
-      note: "Sports feed refresh failed",
-      error: message,
-    }).catch(() => {});
+          await recordJobRun({
+            name: "refresh",
+            startedAt,
+            ok: false,
+            note: "Sports feed refresh failed",
+            error: message,
+          }).catch(() => {});
 
-    return Response.json(
-      { ok: false, error: message },
-      { status: 500 },
-    );
-  }
-}
+          return Response.json(
+            { ok: false, error: message },
+            { status: 500 },
+          );
+        }
+      },
+    },
+  },
+});
