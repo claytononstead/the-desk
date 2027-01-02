@@ -270,14 +270,15 @@ export function buildNflPropPicks(
       // Small player samples are pulled toward the market rather than treated as certainty.
       const sampleWeight = values.length / (values.length + 8);
       const overProbability = fair.fairA + sampleWeight * (rawOver - fair.fairA);
-      const underProbability = fair.fairB + sampleWeight * (rawUnder - fair.fairB);
+      const fairUnder = 1 - fair.fairA;
+      const underProbability = fairUnder + sampleWeight * (rawUnder - fairUnder);
       const overEdge = overProbability - fair.fairA;
-      const underEdge = underProbability - fair.fairB;
+      const underEdge = underProbability - fairUnder;
       const overEv = overProbability * toDecimal(overOdds) - 1;
       const underEv = underProbability * toDecimal(underOdds) - 1;
       const side = overEdge >= underEdge ? "over" : "under";
       const probability = side === "over" ? overProbability : underProbability;
-      const marketProbability = side === "over" ? fair.fairA : fair.fairB;
+      const marketProbability = side === "over" ? fair.fairA : fairUnder;
       const edge = probability - marketProbability;
       const price = side === "over" ? pair.over : pair.under;
       const ev = side === "over" ? overEv : underEv;
