@@ -55,23 +55,28 @@ export type Play = {
   side: "home" | "away" | null;
 };
 
-/** A bet worth taking is +EV first. Model minus the ask, at least 5¢, and not a gap so wide the ratings are behind the market. */
-export function confidentPlay(row: Candidate): Play | null {
-  if (!row.newsOk) return null;
-  if (row.reportOpen) return null;
-  if (row.prop && (row.questionableProp || row.blowoutProp)) return null;
-  if (row.combo) return null;
-  if (row.market === "spread") return null;
-  // College moneylines currently use a win-record heuristic, not a validated
-  // predictive model. Keep them visible in watch/history, never recommend.
-  if (row.sport === "cbb" && row.market === "ml") return null;
+/** Explain why a candidate is not eligible, so the watch list is actionable. */
+export function recommendationBlockReason(row: Candidate): string | null {
+  if (!row.newsOk) return "Injury information could not be verified.";
+  if (row.reportOpen) return "An important rostered player has an unresolved injury designation.";
+  if (row.prop && (row.questionableProp || row.blowoutProp)) return "Prop has unresolved player or blowout risk.";
+  if (row.combo) return "Combined markets are not eligible for single-market recommendations.";
+  if (row.market === "spread") return "Spread recommendations are disabled pending validation.";
+  if (row.sport === "cbb" && row.market === "ml") return "College moneylines use an unvalidated record-based model.";
   const edge = row.model - row.ask;
+  if (row.market === "ml" && edge < 0.05) return "Moneyline edge is below the 5¢ minimum.";
+  if (row.market === "ml" && edge > 0.10) return "Moneyline model/market disagreement exceeds the 10¢ safety limit.";
+  if (row.market !== "ml" && edge < 0.05) return "Edge is below the 5¢ minimum.";
+  // Large model/market gaps are often data, injury, or model-specification
+  // errors. Keep them visible for review rather than treating them as value.
+  if (row.market !== "ml" && edge > 0.12) return "Model/market disagreement exceeds the 12¢ safety limit; research only until independently validated.";
+  return null;
+}
 
-// Moneylines need stronger evidence before becoming recommendations.
-if (row.market === "ml" && (edge < 0.05 || edge > 0.10)) return null;
-
-// Other eligible markets retain the existing edge limits.
-if (row.market !== "ml" && (edge < 0.05 || edge > 0.18)) return null;
+/** A bet must clear data, injury, market-type, and conservative edge safeguards. */
+export function confidentPlay(row: Candidate): Play | null {
+  if (recommendationBlockReason(row)) return null;
+  const edge = row.model - row.ask;
   const fairCents = Math.round(row.model * 100);
   const askCents = Math.round(row.ask * 100);
   return {
