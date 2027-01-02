@@ -314,3 +314,51 @@ export async function pgClose(): Promise<void> {
   globalRef.__deskPool__ = undefined;
   await existing.end();
 }
+
+
+export type PredictionPerformance = {
+  sport: string;
+  market: string;
+  recommended: boolean;
+  settled: number;
+  hits: number;
+  misses: number;
+  pushes: number;
+  hitRate: number | null;
+  averageModelProbability: number | null;
+  brierScore: number | null;
+};
+
+export async function pgReadPredictionPerformance(): Promise<PredictionPerformance[]> {
+  const result = await pool().query(
+    `SELECT
+       sport,
+       market,
+       recommended,
+       COUNT(*) FILTER (WHERE result IN ('hit', 'miss', 'push'))::int AS settled,
+       COUNT(*) FILTER (WHERE result = 'hit')::int AS hits,
+       COUNT(*) FILTER (WHERE result = 'miss')::int AS misses,
+       COUNT(*) FILTER (WHERE result = 'push')::int AS pushes,
+       AVG(model_probability) FILTER (WHERE result IN ('hit', 'miss')) AS average_model_probability,
+       AVG(CASE WHEN result = 'hit' THEN 1.0 ELSE 0.0 END)
+         FILTER (WHERE result IN ('hit', 'miss')) AS hit_rate,
+       AVG(POWER(model_probability - CASE WHEN result = 'hit' THEN 1.0 ELSE 0.0 END, 2))
+         FILTER (WHERE result IN ('hit', 'miss')) AS brier_score
+     FROM prediction_history
+     GROUP BY sport, market, recommended
+     ORDER BY sport, market, recommended DESC`,
+  );
+
+  return result.rows.map((row) => ({
+    sport: String(row.sport),
+    market: String(row.market),
+    recommended: Boolean(row.recommended),
+    settled: Number(row.settled ?? 0),
+    hits: Number(row.hits ?? 0),
+    misses: Number(row.misses ?? 0),
+    pushes: Number(row.pushes ?? 0),
+    hitRate: num(row.hit_rate),
+    averageModelProbability: num(row.average_model_probability),
+    brierScore: num(row.brier_score),
+  }));
+}
