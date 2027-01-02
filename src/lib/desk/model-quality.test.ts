@@ -4,6 +4,7 @@ import { bestBySport, topOverall, type RankInput } from "./best.ts";
 import { calibrate } from "./calibrate.ts";
 import { devigPair, impliedAmerican, toDecimal } from "./price.ts";
 import { stableHash } from "../sim/rng.ts";
+import { confidentPlay, type Candidate } from "../poly/filter.ts";
 import { blendPerMinuteRate, pairTwoSidedLine } from "./prop-rank.ts";
 
 function rankInput(overrides: Partial<RankInput> = {}): RankInput {
@@ -125,4 +126,31 @@ test("ambiguous duplicate quotes on one prop side are rejected", () => {
     { line: "24.5", price: "-105", side: "over" },
     { line: "24.5", price: "-110", side: "under" },
   ]), null);
+});
+
+test("college moneylines stay watch-only until the record model is validated", () => {
+  const candidate: Candidate = {
+    id: "cbb-test",
+    sport: "cbb",
+    title: "Georgia moneyline",
+    ask: 0.2,
+    bid: 0.19,
+    model: 0.26,
+    hours: 3,
+    reportOpen: false,
+    newsOk: true,
+    prop: false,
+    questionableProp: false,
+    blowoutProp: false,
+    combo: false,
+    marquee: false,
+    haircut: 0,
+    edgeLine: "record model",
+    verified: "test",
+    kill: "test",
+    market: "ml",
+    side: "away",
+  };
+  assert.equal(confidentPlay(candidate), null);
+  assert.ok(confidentPlay({ ...candidate, sport: "nba" }) !== null);
 });
