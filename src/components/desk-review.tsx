@@ -167,7 +167,7 @@ export function DeskReview({ sport }: { sport: DeskSport }) {
   const flags = alerts.filter((row) => row.state === "pulled" || row.state === "back");
 
   return (
-    <section className="mt-4 flex flex-col gap-4">
+    <section className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
       <div className="rounded-lg border border-line bg-surface p-4">
         <h2 className="font-mono text-xs uppercase tracking-widest text-ink">Best of the day</h2>
         <p className="mt-1 text-sm text-muted">The three best bets across every sport. This list does not change when you switch sports.</p>
@@ -226,7 +226,7 @@ export function DeskReview({ sport }: { sport: DeskSport }) {
 
 function Card({ bet, rank }: { bet: RankedBet; rank: number }) {
   return (
-    <li className="rounded-lg border border-line bg-bg p-3">
+    <li className="rounded-xl border border-line bg-bg/80 p-4 shadow-sm">
       <p className="font-mono text-xs uppercase tracking-widest text-muted">
         {bet.take === false ? "Pass" : `${rank}. Bet`} · {bet.sport}
       </p>

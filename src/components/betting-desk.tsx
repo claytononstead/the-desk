@@ -66,11 +66,11 @@ export function BettingDesk() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-3xl px-4 pb-16">
+    <main className="mx-auto w-full max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-8">
       <DeskPersist />
-      <header className="sticky top-0 z-20 -mx-4 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
+      <header className="sticky top-0 z-20 -mx-4 border-b border-line bg-bg/95 px-4 py-4 shadow-lg shadow-black/20 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="flex items-center justify-between gap-3">
-          <p className="font-mono text-xs uppercase tracking-widest text-muted">Sports desk</p>
+          <div><p className="font-mono text-[11px] uppercase tracking-[0.22em] text-enzo">The Desk</p><p className="mt-1 text-lg font-semibold tracking-tight text-ink">Sports intelligence</p></div>
           <label className="sr-only" htmlFor="sport">
             Sport
           </label>
@@ -87,25 +87,25 @@ export function BettingDesk() {
             ))}
           </select>
         </div>
-        <nav className="mt-3 grid grid-cols-4 gap-1">
+        <nav className="mt-4 grid grid-cols-4 gap-2 sm:max-w-2xl">
           {TABS.map((row) => (
             <button
               key={row.id}
               type="button"
               onClick={() => setTab(row.id)}
-              className={`h-10 rounded-lg text-sm ${tab === row.id ? "bg-ink text-bg" : "border border-line text-muted"}`}
+              className={`h-11 rounded-lg text-sm font-medium transition-colors ${tab === row.id ? "bg-enzo text-bg shadow-sm" : "border border-line bg-surface text-muted hover:text-ink"}`}
             >
               {row.label}
             </button>
           ))}
         </nav>
       </header>
-      <PulseLine />
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line/70 bg-surface/60 px-3 py-2"><PulseLine /><span className="font-mono text-[10px] uppercase tracking-wider text-muted">Paper trading · No orders placed</span></div>
       <SportCoverage />
       <WorkerUptime />
       {tab === "picks" ? (
         <>
-          <p className="mt-4 text-sm text-muted">One probability per card. One bet per game. A missing price is not a bet.</p>
+          <p className="mt-5 text-sm text-muted">One probability per card. One bet per game. A missing price is not a bet.</p>
           <DeskReview sport={sport} />
           {sport === "nba" ? <PropBoard /> : null}
           {sport === "tennis" ? <TennisBoard /> : <PolyDesk sport={sport} bankroll={bankroll} />}
