@@ -539,14 +539,14 @@ async function offerPair(
     const bid = index === 0 ? quote.bid : 1 - quote.ask;
     const laying = side.kind === "spread" && (side.line ?? 0) < 0;
     const marquee = (side.kind === "ml" && ask >= 0.68) || (laying && ask >= 0.55);
+    const market =
+      side.kind === "ml" ? "moneyline" :
+      side.kind === "spread" ? "spread" : "total";
     const raw = side.model;
     const calibration = calibrate(raw, base.sport ?? "nba", market, calibrationRows);
     const model = calibration.probability;
     const game = `${event.awayAbbr} @ ${event.homeAbbr}`;
     const title = sideName(side.name, side.kind, side.line ?? null, game);
-    const market =
-  side.kind === "ml" ? "moneyline" :
-  side.kind === "spread" ? "spread" : "total";
 const predictionSide =
   side.kind === "over" || side.kind === "under"
     ? side.kind
