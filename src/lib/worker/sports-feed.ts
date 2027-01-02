@@ -316,27 +316,70 @@ async function refreshNbaPlayerStats(): Promise<NbaStatsSnapshot> {
   };
 }
 
-/** Refresh and save validated NBA and NFL rosters and NBA player statistics. */
+export type FeedRefreshStatus = {
+  source: "nba-rosters" | "nfl-rosters" | "nba-player-stats";
+  ok: boolean;
+  count: number;
+  error: string | null;
+};
+
+/** Refresh each source independently so one bad ESPN endpoint cannot discard successful feeds. */
 export async function refreshSportsFeeds(): Promise<{
   nbaTeams: number;
   nflTeams: number;
   nbaPlayers: number;
   refreshedAt: string;
+  sources: FeedRefreshStatus[];
+  ok: boolean;
 }> {
-  const [nba, nfl, nbaStats] = await Promise.all([
-    refreshLeague(FEEDS[0]),
-    refreshLeague(FEEDS[1]),
-    refreshNbaPlayerStats(),
+  const sources: FeedRefreshStatus[] = [];
+  let nbaTeams = 0;
+  let nflTeams = 0;
+  let nbaPlayers = 0;
+
+  const run = async (
+    source: FeedRefreshStatus["source"],
+    refresh: () => Promise<{ count: number; payload: unknown }>,
+    save: (payload: unknown) => Promise<void>,
+  ) => {
+    try {
+      const result = await refresh();
+      await save(result.payload);
+      sources.push({ source, ok: true, count: result.count, error: null });
+    } catch (error) {
+      sources.push({
+        source,
+        ok: false,
+        count: 0,
+        error: error instanceof Error ? error.message : "Unknown feed error",
+      });
+    }
+  };
+
+  await Promise.all([
+    run("nba-rosters", async () => {
+      const snapshot = await refreshLeague(FEEDS[0]);
+      nbaTeams = snapshot.teams.length;
+      return { count: nbaTeams, payload: snapshot };
+    }, (payload) => saveFeedSnapshot("nba-rosters", payload)),
+    run("nfl-rosters", async () => {
+      const snapshot = await refreshLeague(FEEDS[1]);
+      nflTeams = snapshot.teams.length;
+      return { count: nflTeams, payload: snapshot };
+    }, (payload) => saveFeedSnapshot("nfl-rosters", payload)),
+    run("nba-player-stats", async () => {
+      const snapshot = await refreshNbaPlayerStats();
+      nbaPlayers = snapshot.totalPlayers;
+      return { count: nbaPlayers, payload: snapshot };
+    }, (payload) => saveFeedSnapshot("nba-player-stats", payload)),
   ]);
 
-  await saveFeedSnapshot("nba-rosters", nba);
-  await saveFeedSnapshot("nfl-rosters", nfl);
-  await saveFeedSnapshot("nba-player-stats", nbaStats);
-
   return {
-    nbaTeams: nba.teams.length,
-    nflTeams: nfl.teams.length,
-    nbaPlayers: nbaStats.totalPlayers,
+    nbaTeams,
+    nflTeams,
+    nbaPlayers,
     refreshedAt: new Date().toISOString(),
+    sources,
+    ok: sources.every((source) => source.ok),
   };
 }
