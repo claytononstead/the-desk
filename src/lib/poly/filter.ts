@@ -63,7 +63,12 @@ export function confidentPlay(row: Candidate): Play | null {
   if (row.combo) return null;
   if (row.market === "spread") return null;
   const edge = row.model - row.ask;
-  if (edge < 0.05 || edge > 0.18) return null;
+
+// Moneylines need stronger evidence before becoming recommendations.
+if (row.market === "ml" && (edge < 0.05 || edge > 0.10)) return null;
+
+// Other eligible markets retain the existing edge limits.
+if (row.market !== "ml" && (edge < 0.05 || edge > 0.18)) return null;
   const fairCents = Math.round(row.model * 100);
   const askCents = Math.round(row.ask * 100);
   return {
