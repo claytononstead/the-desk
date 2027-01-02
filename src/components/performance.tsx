@@ -28,7 +28,7 @@ function unitProfit(american: number, hit: boolean): number {
   return hit ? decimal - 1 : -1;
 }
 
-type HistoricalPerformance = { sport: string; market: string; recommended: boolean; settled: number; hits: number; misses: number; pushes: number; hitRate: number | null; averageModelProbability: number | null; brierScore: number | null; averageClvCents: number | null; clvSamples: number; };
+type HistoricalPerformance = { sport: string; market: string; recommended: boolean; settled: number; hits: number; misses: number; pushes: number; hitRate: number | null; averageModelProbability: number | null; brierScore: number | null; averageClvCents: number | null; clvSamples: number; averagePolyReturn: number | null; polyReturnSamples: number; };
 
 export function Performance() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -202,7 +202,7 @@ if (!box) {
     <section className="mt-4">
       <h2 className="font-mono text-xs uppercase tracking-widest text-ink">Permanent prediction history</h2>
       <p className="mt-1 text-sm text-muted">
-        Database-logged predictions across supported sports and markets, including passes. Results are grouped by sport, market, and recommendation status. Pushes are excluded from hit rate and Brier score. CLV compares the entry ask with the last recorded pregame midpoint; it appears only when quote snapshots exist.
+        Database-logged predictions across supported sports and markets, including passes. Results are grouped by sport, market, and recommendation status. Pushes are excluded from hit rate and Brier score. CLV compares the entry ask with the last recorded pregame midpoint; it appears only when quote snapshots exist. Paper return is calculated only for settled recommended Polymarket picks, before fees or slippage.
       </p>
       {historical.length === 0 ? (
         <p className="mt-3 text-sm text-muted">No settled database predictions yet. New eligible NBA games are recorded as the paper worker scans them when PostgreSQL is connected.</p>
@@ -215,7 +215,7 @@ if (!box) {
                 <span className="font-mono tabular-nums">{row.settled} settled</span>
               </div>
               <p className="mt-1 text-xs text-muted">
-                {row.hits} hits · {row.misses} misses · {row.pushes} pushes · hit rate {row.hitRate == null ? "—" : `${(row.hitRate * 100).toFixed(1)}%`} · model avg {row.averageModelProbability == null ? "—" : `${(row.averageModelProbability * 100).toFixed(1)}%`} · Brier {row.brierScore == null ? "—" : row.brierScore.toFixed(3)} · CLV {row.averageClvCents == null ? "—" : `${row.averageClvCents >= 0 ? "+" : ""}${row.averageClvCents.toFixed(1)}¢`} ({row.clvSamples} quotes)
+                {row.hits} hits · {row.misses} misses · {row.pushes} pushes · hit rate {row.hitRate == null ? "—" : `${(row.hitRate * 100).toFixed(1)}%`} · model avg {row.averageModelProbability == null ? "—" : `${(row.averageModelProbability * 100).toFixed(1)}%`} · Brier {row.brierScore == null ? "—" : row.brierScore.toFixed(3)} · CLV {row.averageClvCents == null ? "—" : `${row.averageClvCents >= 0 ? "+" : ""}${row.averageClvCents.toFixed(1)}¢`} ({row.clvSamples} quotes) · Avg paper return {row.averagePolyReturn == null ? "—" : `${row.averagePolyReturn >= 0 ? "+" : ""}${(row.averagePolyReturn * 100).toFixed(1)}%`} ({row.polyReturnSamples} recommended Polymarket results)
               </p>
               {row.settled < 30 ? <p className="mt-1 text-xs text-muted">Small sample: do not treat this as proof of an edge.</p> : null}
             </div>
