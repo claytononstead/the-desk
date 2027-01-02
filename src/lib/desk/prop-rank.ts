@@ -42,6 +42,9 @@ export type PropCall = {
   contract: number;
   title: string;
   projection: number;
+  avgMinutes: number;
+  blowRate: number;
+  foulRate: number;
   odds: number | null;
   recommended: boolean;
 };
