@@ -393,7 +393,10 @@ if (openPlayers.length) {
   const homeSpread = homeLine(spreadQuote, event);
   const sim =
     sport === "nba"
-      ? ? simulateNba({ home, away, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null })
+      const sim =
+  sport === "nba"
+    ? simulateNba({ home, away, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null })
+    : simulateNfl({ home, away, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null });
       : simulateNfl({ home, away, n: 10000, seed: seedOf(event.slug), homeField: true, spread: homeSpread, totalLine: totalQuote?.line ?? null });
   const n = sim.n;
   const awayWin = sim.awayWins / n;
