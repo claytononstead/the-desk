@@ -9,3 +9,9 @@ export const loadEdgeBoard = createServerFn({ method: "POST" })
     await saveFeedSnapshot("edge-board", board);
     return board;
   });
+
+import { discoverPolymarketSports } from "./sports";
+
+export const loadSportDiscovery = createServerFn({ method: "POST" }).handler(async () => {
+  return discoverPolymarketSports();
+});
