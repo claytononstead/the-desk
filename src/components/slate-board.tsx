@@ -644,12 +644,13 @@ function BoardList({
 }) {
   const bank = bookBankroll(paper, strategy);
   const open = bookOpen(paper, strategy);
+  const portfolioOpen = paper.filter((ticket) => ticket.result == null).reduce((sum, ticket) => sum + ticket.stake, 0);
   return (
     <section className="rounded-lg border border-ink bg-surface p-3">
       <p className="text-[11px] uppercase tracking-widest text-ink">{title}</p>
       <p className="text-[11px] text-muted">{hint}</p>
       <p className="text-[11px] text-muted">
-        Paper ${Math.round(bank)} · open ${Math.round(open)} of ${Math.round(bank * 0.1)} · portfolio cap ${Math.round(PAPER_COMBINED_MAX_OPEN)} across all three books
+        Paper ${Math.round(bank)} · open ${Math.round(open)} of ${Math.round(bank * 0.1)} · portfolio open ${Math.round(portfolioOpen)} / ${Math.round(PAPER_COMBINED_MAX_OPEN)} across all three books
       </p>
       {rows.length === 0 ? (
         <p className="mt-1 text-sm text-muted">{empty}</p>
