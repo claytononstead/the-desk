@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS prediction_price_snapshots (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS prediction_price_snapshot_minute_idx
-  ON prediction_price_snapshots (prediction_id, date_trunc('minute', observed_at));
+  ON prediction_price_snapshots (prediction_id, date_trunc('minute', observed_at AT TIME ZONE 'UTC'));
 
 CREATE INDEX IF NOT EXISTS prediction_price_snapshot_lookup_idx
   ON prediction_price_snapshots (prediction_id, observed_at DESC);
