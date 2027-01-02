@@ -89,11 +89,12 @@ export function parseSportsDiscovery(payload: unknown): DiscoveredSport[] {
     seen.add(slug);
     const modelSport = sportMatch(label, slug);
     const model = modelSport ? readiness.get(modelSport) : undefined;
+    const readinessState: DiscoveredSport["readiness"] = model?.mode ?? "unmapped";
     return [{
       slug,
       label,
       leagues: extractLeagues(row),
-      readiness: model?.mode ?? "unmapped",
+      readiness: readinessState,
       modelSport,
       recommendationEnabled: model?.mode === "recommendations",
     }];
