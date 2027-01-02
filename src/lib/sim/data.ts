@@ -1,5 +1,11 @@
 import type { NbaPlayerPrior, NbaTeam, NflPlayerPrior, NflTeam } from "./types.ts";
 
+export const NBA_RATINGS_AS_OF = "2026-12-27";
+export function nbaRatingsFresh(now = Date.now(), maxAgeDays = 7): boolean {
+  const age = now - Date.parse(`${NBA_RATINGS_AS_OF}T00:00:00Z`);
+  return Number.isFinite(age) && age >= 0 && age <= maxAgeDays * 86_400_000;
+}
+
 function np(
   name: string,
   pos: string,
