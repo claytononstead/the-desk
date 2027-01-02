@@ -342,6 +342,8 @@ export type PredictionPerformance = {
   hitRate: number | null;
   averageModelProbability: number | null;
   brierScore: number | null;
+  averageClvCents: number | null;
+  clvSamples: number;
 };
 
 export async function pgReadPredictionPerformance(): Promise<PredictionPerformance[]> {
@@ -357,10 +359,21 @@ export async function pgReadPredictionPerformance(): Promise<PredictionPerforman
        AVG(model_probability) FILTER (WHERE result IN ('hit', 'miss')) AS average_model_probability,
        AVG(CASE WHEN result = 'hit' THEN 1.0 ELSE 0.0 END)
          FILTER (WHERE result IN ('hit', 'miss')) AS hit_rate,
-       AVG(POWER(model_probability - CASE WHEN result = 'hit' THEN 1.0 ELSE 0.0 END, 2))
-         FILTER (WHERE result IN ('hit', 'miss')) AS brier_score
-     FROM prediction_history
-     GROUP BY sport, market, recommended
+       AVG(POWER(ph.model_probability - CASE WHEN ph.result = 'hit' THEN 1.0 ELSE 0.0 END, 2))
+         FILTER (WHERE ph.result IN ('hit', 'miss')) AS brier_score,
+       AVG((closing.mid - ph.market_price) * 100)
+         FILTER (WHERE ph.result IN ('hit', 'miss') AND closing.mid IS NOT NULL) AS average_clv_cents,
+       COUNT(closing.mid)::int AS clv_samples
+     FROM prediction_history ph
+     LEFT JOIN LATERAL (
+       SELECT (s.bid + s.ask) / 2.0 AS mid
+       FROM prediction_price_snapshots s
+       WHERE s.prediction_id = ph.id
+         AND s.observed_at < ph.event_start
+       ORDER BY s.observed_at DESC
+       LIMIT 1
+     ) closing ON TRUE
+     GROUP BY ph.sport, ph.market, ph.recommended
      ORDER BY sport, market, recommended DESC`,
   );
 
@@ -375,5 +388,7 @@ export async function pgReadPredictionPerformance(): Promise<PredictionPerforman
     hitRate: num(row.hit_rate),
     averageModelProbability: num(row.average_model_probability),
     brierScore: num(row.brier_score),
+    averageClvCents: num(row.average_clv_cents),
+    clvSamples: Number(row.clv_samples ?? 0),
   }));
 }
