@@ -558,17 +558,20 @@ function sideOf(name: string, event: EventCard): "home" | "away" | null {
     value.toLowerCase().replace(/[^a-z0-9]/g, "");
 
   const key = normalize(name);
-  const homeNames = [event.homeAbbr, event.homeName, event.homeAbbr === "LAC" ? "Clippers" : ""];
-  const awayNames = [event.awayAbbr, event.awayName, event.awayAbbr === "LAC" ? "Clippers" : ""];
 
-  const matches = (names: string[]) =>
-    names.some((value) => {
+  const matches = (values: string[]) =>
+    values.some((value) => {
       const candidate = normalize(value);
-      return candidate.length > 2 && (key === candidate || key.includes(candidate) || candidate.includes(key));
+      return (
+        candidate.length > 2 &&
+        (key === candidate ||
+          key.includes(candidate) ||
+          candidate.includes(key))
+      );
     });
 
-  const homeMatch = matches(homeNames);
-  const awayMatch = matches(awayNames);
+  const homeMatch = matches([event.homeAbbr, event.homeName]);
+  const awayMatch = matches([event.awayAbbr, event.awayName]);
 
   if (homeMatch === awayMatch) return null;
   return homeMatch ? "home" : "away";
