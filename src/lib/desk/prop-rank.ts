@@ -1,6 +1,6 @@
 import { devigPair, formatAmerican, impliedAmerican, parseAmerican, toDecimal } from "@/lib/desk/price";
 import { mulberry32, normal } from "@/lib/sim/rng";
-import { NBA_TEAMS } from "@/lib/sim/data";
+import { NBA_TEAMS, nbaRatingsFresh } from "@/lib/sim/data";
 import type { SimResult } from "@/lib/sim/types";
 import type { PropPack, SlateGame } from "@/lib/slate/build";
 
@@ -90,7 +90,7 @@ export function scanProps(
   pack: PropPack,
   recentLogs: Record<string, RecentLog[]> = {},
 ): { picks: PropPick[]; calls: PropCall[] } {
-  if (game.sport !== "nba" || game.state !== "pre") return { picks: [], calls: [] };
+  if (game.sport !== "nba" || game.state !== "pre" || !nbaRatingsFresh()) return { picks: [], calls: [] };
   const leagueOrt = NBA_TEAMS.reduce((sum, team) => sum + team.ortg, 0) / NBA_TEAMS.length;
   const leagueDrtg = NBA_TEAMS.reduce((sum, team) => sum + team.drtg, 0) / NBA_TEAMS.length;
   const leaguePace = NBA_TEAMS.reduce((sum, team) => sum + team.pace, 0) / NBA_TEAMS.length;
@@ -127,14 +127,14 @@ export function scanProps(
      const role = seasonRole(prior.ppg);
 const base = stat === "PTS" ? prior.ppg : stat === "REB" ? prior.rpg : prior.apg;
 const history = (recentLogs[player.id] ?? []).filter((row) => row.minutes > 0);
+      // Do not publish a prop recommendation from season averages alone.
+      if (history.length < 5) continue;
 
 const recentMinutes = history.length
   ? history.reduce((sum, row) => sum + row.minutes, 0) / history.length
   : role.minutes;
 
-const roleMinutes = history.length
-  ? role.minutes * 0.3 + recentMinutes * 0.7
-  : role.minutes;
+const roleMinutes = recentMinutes;
 
 const weighted = history.reduce(
   (sum, row, index) => {
@@ -154,9 +154,7 @@ const recentRate =
   weighted.minutes > 0 ? weighted.total / weighted.minutes : base / role.minutes;
 
 const seasonRate = base / role.minutes;
-const perMinute = history.length
-  ? 0.50 * seasonRate + 0.50 * recentRate
-  : seasonRate;
+const perMinute = 0.30 * seasonRate + 0.70 * recentRate;
 
 const blowout = blowoutChance(teamWin);
 const foulCut = prior.ppg >= 22 ? 6 : 4;
