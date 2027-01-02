@@ -893,6 +893,13 @@ function BotRow({
   );
 }
 
+function seedForGame(id: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < id.length; index += 1) {
+    hash = Math.imul(hash ^ id.charCodeAt(index), 16777619);
+  }
+  return hash >>> 0;
+}
 function simulateGame(
   game: SlateGame,
   nbaStats: Awaited<ReturnType<typeof loadNbaPlayerStats>> | null,
@@ -912,7 +919,7 @@ function simulateGame(
     home,
     away,
     n: game.sport === "nhl" ? 800 : 1500,
-    seed: 20261228,
+    seed: seedForGame(game.id),
     homeField: true,
     spread: Number.isFinite(spread) ? spread : null,
     totalLine: Number.isFinite(total) ? total : null,
