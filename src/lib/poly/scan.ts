@@ -14,6 +14,7 @@ export type Watched = {
   title: string;
   ask: number;
   model: number;
+  reason: string;
 };
 
 export type EdgeBoard = {
@@ -559,7 +560,6 @@ const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:$
       sims === 0
         ? `Not a simulation. College is a normal curve, standard deviation 11, around the record margin. ${calibration.note}`
         : `${sims} sims. Ratings are season-to-date through Dec 27, 2026. Raw sim ${Math.round(raw * 100)}%. ${calibration.note}`;
-    watched.push({ id, sport: (base.sport ?? "nba") as SportId, title, ask, model });
         const candidate: Candidate = {
       ...(base as Candidate),
       id,
@@ -588,6 +588,20 @@ const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:$
         : null,
     };
 
+    const eligible = confidentPlay(candidate);
+    if (!eligible) {
+      watched.push({
+        id,
+        sport: (base.sport ?? "nba") as SportId,
+        title,
+        ask,
+        model,
+        reason: base.sport === "cbb" && market === "moneyline"
+          ? "Watch only: college moneylines use a basic win-record model that has not been validated against historical games."
+          : "Did not clear every recommendation and risk filter. Research only, not a bet.",
+      });
+    }
+
     await savePrediction({
       id,
       eventId: event.slug,
@@ -600,7 +614,7 @@ const id = `poly:${encodeURIComponent(event.slug)}:${market}:${predictionSide}:$
       modelProbability: model,
       marketPrice: ask,
       marketBid: bid,
-      recommended: Boolean(confidentPlay(candidate)),
+      recommended: Boolean(eligible),
       eventStart: event.start,
       awayTeam: event.awayName,
       homeTeam: event.homeName,
