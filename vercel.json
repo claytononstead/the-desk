@@ -1,4 +1,12 @@
+
 {
   "installCommand": "npm install --omit=dev --no-audit --no-fund",
-  "buildCommand": "npm run build"
+  "buildCommand": "npm run build",
+  "schedules": {
+    "sports-refresh": {
+      "schedule": "0 */6 * * *",
+      "path": "/api/jobs/refresh",
+      "requestMethod": "GET"
+    }
+  }
 }
