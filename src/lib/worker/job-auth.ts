@@ -1,6 +1,6 @@
 /** Shared secret for the optional HTTP job routes. CLI jobs do not use this. */
 export function jobRequestAllowed(request: Request): boolean {
-  const secret = process.env.JOB_SECRET?.trim();
+  const secret = (process.env.JOB_SECRET ?? process.env.CRON_SECRET)?.trim();
   if (!secret) {
     // Local simulation and the old preview loop can call the routes.
     // A public host must set JOB_SECRET so strangers cannot trigger jobs.
