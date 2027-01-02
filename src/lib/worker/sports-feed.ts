@@ -89,6 +89,20 @@ function getAthletes(data: any): unknown[] {
   return players;
 }
 
+async function refreshLeague(
+  feed: (typeof FEEDS)[number],
+): Promise<RosterSnapshot> {
+  const base = `https://site.api.espn.com/apis/site/v2/sports/${feed.path}`;
+
+  const teamData = await fetchJson(`${base}/teams`);
+  const teams = getTeams(teamData);
+
+  if (teams.length !== feed.expectedTeams) {
+    throw new Error(
+      `${feed.sport.toUpperCase()} feed returned ${teams.length} teams; expected ${feed.expectedTeams}`,
+    );
+  }
+
   const rosters: RosterSnapshot["teams"] = [];
   let nextTeam = 0;
 
@@ -140,7 +154,6 @@ export async function refreshSportsFeeds(): Promise<{
     FEEDS.map((feed) => refreshLeague(feed)),
   );
 
-  // Save only after both league feeds pass validation.
   await saveFeedSnapshot("nba-rosters", nba);
   await saveFeedSnapshot("nfl-rosters", nfl);
 
