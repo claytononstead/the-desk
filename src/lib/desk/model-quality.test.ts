@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bestBySport, topOverall, type RankInput } from "./best.ts";
 import { calibrate } from "./calibrate.ts";
+import { walkForwardBacktest, type BacktestCall } from "./backtest.ts";
 import { devigPair, impliedAmerican, toDecimal } from "./price.ts";
 import { stableHash } from "../sim/rng.ts";
 import { confidentPlay, type Candidate } from "../poly/filter.ts";
@@ -165,4 +166,71 @@ test("calibration never mixes underdog probabilities into the 60 percent bucket"
   const result = calibrate(0.26, "cbb", "moneyline", rows);
   assert.equal(result.probability, 0.26);
   assert.match(result.note, /0–9%|20–29%/);
+});
+
+test("walk-forward replay never uses outcomes from future games", () => {
+  const calls: BacktestCall[] = [
+    { id: "first", sport: "nba", market: "moneyline", eventStart: "2027-01-01T00:00:00Z", rawModelProbability: 0.6, marketPrice: 0.5, result: "miss", recommended: true },
+    ...Array.from({ length: 40 }, (_, index) => ({
+      id: `future-${index}`,
+      sport: "nba",
+      market: "moneyline",
+      eventStart: `2027-01-0${2 + Math.floor(index / 20)}T${String(index % 20).padStart(2, "0")}:00:00Z`,
+      rawModelProbability: 0.6,
+      marketPrice: 0.5,
+      result: "hit" as const,
+      recommended: true,
+    })),
+  ];
+  const row = walkForwardBacktest(calls)[0];
+  assert.ok(row);
+  assert.equal(row.samples, 41);
+  // Early predictions have no 40-game training history; later outcomes cannot leak backward.
+  assert.equal(row.calibratedBrier, row.rawBrier);
+});
+
+test("walk-forward calibration learns only after 40 earlier comparable results", () => {
+  const calls: BacktestCall[] = [
+    ...Array.from({ length: 40 }, (_, index) => ({
+      id: `train-${index}`,
+      sport: "nba",
+      market: "moneyline",
+      eventStart: new Date(Date.UTC(2026, 11, 1 + index)).toISOString(),
+      rawModelProbability: 0.6,
+      marketPrice: 0.5,
+      result: "hit" as const,
+      recommended: false,
+    })),
+    {
+      id: "test-after-training",
+      sport: "nba",
+      market: "moneyline",
+      eventStart: "2027-01-15T00:00:00Z",
+      rawModelProbability: 0.6,
+      marketPrice: 0.5,
+      result: "miss",
+      recommended: true,
+    },
+  ];
+  const row = walkForwardBacktest(calls)[0];
+  assert.ok(row);
+  assert.equal(row.samples, 41);
+  assert.ok(row.calibrationSamples >= 40);
+  assert.notEqual(row.calibratedBrier, row.rawBrier);
+});
+
+test("walk-forward replay excludes pushes from Brier and ROI", () => {
+  const row = walkForwardBacktest([{
+    id: "push",
+    sport: "nfl",
+    market: "total",
+    eventStart: "2027-01-01T00:00:00Z",
+    rawModelProbability: 0.6,
+    marketPrice: 0.5,
+    result: "push",
+    recommended: true,
+  }])[0];
+  assert.ok(row);
+  assert.equal(row.samples, 0);
+  assert.equal(row.recommendedRoi, null);
 });
