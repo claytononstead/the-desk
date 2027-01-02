@@ -891,13 +891,20 @@ function BotRow({
   );
 }
 
-function simulateGame(game: SlateGame): SimResult | null {
+function simulateGame(
+  game: SlateGame,
+  nbaStats: Awaited<ReturnType<typeof loadNbaPlayerStats>> | null,
+): SimResult | null {
   if (game.state !== "pre") return null;
-  const home = tune(toSide(game, "home"), game, "home");
-  const away = tune(toSide(game, "away"), game, "away");
+
+  const home = tune(toSide(game, "home", nbaStats), game, "home");
+  const away = tune(toSide(game, "away", nbaStats), game, "away");
+
   if (!home || !away) return null;
+
   const spread = game.spreadHome == null ? null : Number(game.spreadHome);
   const total = game.total == null ? null : Number(game.total);
+
   const opts = {
     home,
     away,
@@ -907,11 +914,11 @@ function simulateGame(game: SlateGame): SimResult | null {
     spread: Number.isFinite(spread) ? spread : null,
     totalLine: Number.isFinite(total) ? total : null,
   };
+
   if (game.sport === "nba") return simulateNba(opts);
   if (game.sport === "nhl") return simulateNhl(opts);
   return simulateNfl(opts);
 }
-
 function GameCard({
   game,
   pack,
@@ -1257,11 +1264,17 @@ function blankPlayer(partial: Partial<PlayerInput> & { name: string; pos: string
   };
 }
 
-function toSide(game: SlateGame, which: "home" | "away"): SideInput | null {
+function toSide(
+  game: SlateGame,
+  which: "home" | "away",
+  nbaStats: Awaited<ReturnType<typeof loadNbaPlayerStats>> | null,
+): SideInput | null {
   if (game.sport === "nhl") {
     if (!game.rates) return null;
+
     const id = which === "home" ? game.homeId : game.awayId;
     const label = which === "home" ? game.home : game.away;
+
     return {
       id,
       label,
@@ -1283,6 +1296,78 @@ function toSide(game: SlateGame, which: "home" | "away"): SideInput | null {
         ),
     };
   }
+
+  const abbr = which === "home" ? game.homeAbbr : game.awayAbbr;
+  const label = which === "home" ? game.home : game.away;
+
+  if (game.sport === "nba") {
+    const team = NBA_TEAMS.find((row) => row.id === abbr);
+    if (!team) return null;
+
+    const freshPlayers = nbaStats?.players.filter(
+      (player) =>
+        player.team.toUpperCase() === abbr.toUpperCase() &&
+        player.games > 0,
+    ) ?? [];
+
+    const players = freshPlayers.length
+      ? freshPlayers.map((player) => {
+          const prior = team.players.find(
+            (row) =>
+              row.name.trim().toLowerCase() ===
+              player.name.trim().toLowerCase(),
+          );
+
+          return blankPlayer({
+            name: player.name,
+            pos: player.position,
+            ppg: player.ppg,
+            rpg: player.rpg,
+            apg: player.apg,
+            off: prior?.off ?? 0,
+            def: prior?.def ?? 0,
+          });
+        })
+      : team.players.map((player) =>
+          blankPlayer({
+            name: player.name,
+            pos: player.pos,
+            ppg: player.ppg,
+            rpg: player.rpg,
+            apg: player.apg,
+            off: player.off,
+            def: player.def,
+          }),
+        );
+
+    return {
+      id: team.id,
+      label: `${team.city} ${team.name}`,
+      ortg: team.ortg,
+      drtg: team.drtg,
+      pace: team.pace,
+      offEpa: 0,
+      defEpa: 0,
+      players,
+    };
+  }
+
+  const team = NFL_TEAMS.find((row) => row.id === abbr);
+  if (!team) return null;
+
+  return {
+    id: team.id,
+    label: label || `${team.city} ${team.name}`,
+    ortg: 100,
+    drtg: 100,
+    pace: 62,
+    offEpa: team.offEpa,
+    defEpa: team.defEpa,
+    players: team.players.map((player) =>
+      blankPlayer({ ...player }),
+    ),
+  };
+}
   const abbr = which === "home" ? game.homeAbbr : game.awayAbbr;
   const label = which === "home" ? game.home : game.away;
   if (game.sport === "nba") {
