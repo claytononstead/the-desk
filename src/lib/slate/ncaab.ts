@@ -1,6 +1,7 @@
 export type CollegeGame = {
   id: string;
   status: string;
+  eventStart: string;
   state: "pre" | "in" | "post";
   away: string;
   home: string;
@@ -191,6 +192,7 @@ function readGame(event: Json): CollegeGame | null {
   return {
     id: String(event.id ?? ""),
     status: String(status.shortDetail ?? ""),
+    eventStart: String(event.date ?? ""),
     state,
     away: String(awayTeam.displayName ?? awayAbbr),
     home: String(homeTeam.displayName ?? homeAbbr),
