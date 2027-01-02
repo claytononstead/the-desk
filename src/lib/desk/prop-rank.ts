@@ -1,4 +1,4 @@
-import { devigPair, formatAmerican, impliedAmerican, parseAmerican, toDecimal } from "@/lib/desk/price";
+import { devigPair, formatAmerican, parseAmerican, toDecimal } from "@/lib/desk/price";
 import { mulberry32, normal, stableHash } from "@/lib/sim/rng";
 import { NBA_TEAMS, nbaRatingsFresh } from "@/lib/sim/data";
 import type { SimResult } from "@/lib/sim/types";
@@ -131,7 +131,7 @@ export function scanProps(
       if (!onHome && !onAway) continue;
       const prior = (onHome ? home : away).players.find((row) => row.name.toLowerCase() === player.name.toLowerCase());
       if (!prior) continue;
-      const pair = closestLine(player.lines);
+      const pair = pairTwoSidedLine(player.lines);
       if (!pair) continue;
       const team = onHome ? home : away;
       const opp = onHome ? away : home;
@@ -221,13 +221,15 @@ foulRate: drawn.foulRate,
         recommended: false,
       };
       calls.push(call);
-      const american = parseAmerican(pair.price);
-      if (american == null) continue;
+      const selectedPrice = side === "over" ? pair.overPrice : pair.underPrice;
+      const otherPrice = side === "over" ? pair.underPrice : pair.overPrice;
+      const american = parseAmerican(selectedPrice);
+      const otherAmerican = parseAmerican(otherPrice);
+      if (american == null || otherAmerican == null) continue;
       const profit = chance * toDecimal(american) - 1;
       if (profit < 0.04 || profit > 0.35) continue;
-      const otherAmerican = parseAmerican(pair.other);
-      if (otherAmerican == null) continue;
-      const gap = chance - devigPair(american, otherAmerican).fairA;
+      const noVig = devigPair(american, otherAmerican);
+      const gap = chance - noVig.fairA;
       if (gap < 0.03) continue;
       call.odds = american;
       call.recommended = true;
@@ -346,21 +348,31 @@ return {
 };
 }
 
-function closestLine(lines: { line: string; price: string | null }[]): { line: number; price: string; other: string } | null {
-  const groups = new Map<number, string[]>();
+export function pairTwoSidedLine(
+  lines: { line: string; price: string | null; side: "over" | "under" | null }[],
+): { line: number; overPrice: string; underPrice: string } | null {
+  const groups = new Map<number, { over: string[]; under: string[] }>();
   for (const row of lines) {
     const line = Number(row.line);
-    if (!Number.isFinite(line) || !row.price || !parseAmerican(row.price)) continue;
-    groups.set(line, [...(groups.get(line) ?? []), row.price]);
+    if (!Number.isFinite(line) || !row.price || parseAmerican(row.price) == null || !row.side) continue;
+    const group = groups.get(line) ?? { over: [], under: [] };
+    group[row.side].push(row.price);
+    groups.set(line, group);
   }
-  let best: { line: number; price: string; other: string; dist: number } | null = null;
+
+  let best: { line: number; overPrice: string; underPrice: string; vig: number } | null = null;
   for (const [line, prices] of groups) {
-    if (prices.length < 2) continue;
-    const ranked = [...prices].sort((a, b) => Math.abs(impliedAmerican(parseAmerican(a)!) - 0.5) - Math.abs(impliedAmerican(parseAmerican(b)!) - 0.5));
-    const worse = impliedAmerican(parseAmerican(ranked[0]!)!) >= impliedAmerican(parseAmerican(ranked[1]!)!) ? ranked[0]! : ranked[1]!;
-    const other = worse === ranked[0] ? ranked[1]! : ranked[0]!;
-    const dist = Math.abs(impliedAmerican(parseAmerican(worse)!) - 0.5);
-    if (!best || dist < best.dist) best = { line, price: worse, other, dist };
+    // A line is usable only when ESPN supplies exactly one quote for each side.
+    // Duplicate quotes are ambiguous without a book identifier and are rejected.
+    if (prices.over.length !== 1 || prices.under.length !== 1) continue;
+    const overPrice = prices.over[0]!;
+    const underPrice = prices.under[0]!;
+    const over = parseAmerican(overPrice);
+    const under = parseAmerican(underPrice);
+    if (over == null || under == null) continue;
+    const vig = devigPair(over, under).vig;
+    if (!Number.isFinite(vig) || vig < 0) continue;
+    if (!best || vig < best.vig) best = { line, overPrice, underPrice, vig };
   }
-  return best ? { line: best.line, price: best.price, other: best.other } : null;
+  return best ? { line: best.line, overPrice: best.overPrice, underPrice: best.underPrice } : null;
 }
