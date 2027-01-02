@@ -71,9 +71,18 @@ function getAthletes(data: any): unknown[] {
     throw new Error("ESPN roster has an unexpected format");
   }
 
-  const players = data.athletes.flatMap((group: any) =>
+  // ESPN grouped format: offense, defense, special teams.
+  const groupedPlayers = data.athletes.flatMap((group: any) =>
     Array.isArray(group?.items) ? group.items : []
   );
+
+  // ESPN direct-list format.
+  const directPlayers = data.athletes.filter(
+    (athlete: any) => athlete?.id && athlete?.fullName
+  );
+
+  const players =
+    groupedPlayers.length > 0 ? groupedPlayers : directPlayers;
 
   if (players.length === 0) {
     throw new Error("ESPN roster contains no players");
@@ -81,19 +90,6 @@ function getAthletes(data: any): unknown[] {
 
   return players;
 }
-async function refreshLeague(
-  feed: (typeof FEEDS)[number],
-): Promise<RosterSnapshot> {
-  const base = `https://site.api.espn.com/apis/site/v2/sports/${feed.path}`;
-
-  const teamData = await fetchJson(`${base}/teams`);
-  const teams = getTeams(teamData);
-
-  if (teams.length !== feed.expectedTeams) {
-    throw new Error(
-      `${feed.sport.toUpperCase()} feed returned ${teams.length} teams; expected ${feed.expectedTeams}`,
-    );
-  }
 
   const rosters: RosterSnapshot["teams"] = [];
   let nextTeam = 0;
