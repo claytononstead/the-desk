@@ -481,7 +481,7 @@ export async function pgReadPredictionPerformance(): Promise<PredictionPerforman
 
 export async function pgReadWalkForwardBacktest(): Promise<WalkForwardRow[]> {
   const result = await pool().query(
-    `SELECT p.id, p.sport, p.market, p.event_start, p.raw_model_probability,
+    `SELECT p.id, p.sport, p.market, p.event_start, p.created_at, p.settled_at, p.raw_model_probability,
        p.market_price, p.result, p.recommended, closing.mid AS closing_mid
      FROM prediction_history p
      LEFT JOIN LATERAL (
@@ -498,6 +498,8 @@ export async function pgReadWalkForwardBacktest(): Promise<WalkForwardRow[]> {
     sport: String(row.sport),
     market: String(row.market),
     eventStart: row.event_start instanceof Date ? row.event_start.toISOString() : new Date(row.event_start).toISOString(),
+    predictionAt: row.created_at instanceof Date ? row.created_at.toISOString() : new Date(row.created_at).toISOString(),
+    settledAt: row.settled_at ? (row.settled_at instanceof Date ? row.settled_at.toISOString() : new Date(row.settled_at).toISOString()) : null,
     rawModelProbability: num(row.raw_model_probability) ?? Number.NaN,
     marketPrice: num(row.market_price) ?? Number.NaN,
     result: row.result === 'hit' || row.result === 'miss' || row.result === 'push' ? row.result : null,
