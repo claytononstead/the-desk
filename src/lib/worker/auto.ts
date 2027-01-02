@@ -1,7 +1,7 @@
 import { addTicket, bankrollOf, markJob, readBook, rememberChecked, savePrediction, usesPostgres } from "@/lib/worker/store";
 import { devigPair, toDecimal } from "@/lib/desk/price";
 import { bookOpen, paperStake } from "@/lib/desk/paper";
-import { NBA_BY_ID } from "@/lib/sim/data";
+import { NBA_BY_ID, nbaRatingsFresh, NBA_RATINGS_AS_OF } from "@/lib/sim/data";
 import { simulateNba } from "@/lib/sim/nba";
 import type { SideInput } from "@/lib/sim/types";
 
@@ -89,6 +89,11 @@ function dates(): string[] {
 }
 
 export async function runAutoBet(): Promise<AutoResult> {
+  if (!nbaRatingsFresh()) {
+    const note = `No bet: NBA team ratings are stale (last updated ${NBA_RATINGS_AS_OF}). Refresh the model data before resuming.`;
+    await markJob("scan", note);
+    return { at: new Date().toISOString(), scanned: 0, priced: 0, sims: 0, skipped: 0, recorded: 0, names: [], note };
+  }
   const book = await readBook();
   const open = book.tickets.filter((bet) => bet.result == null);
   const seen = new Set([...book.tickets.map((bet) => bet.gameId), ...book.checked]);
