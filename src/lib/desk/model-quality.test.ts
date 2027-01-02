@@ -5,7 +5,7 @@ import { calibrate } from "./calibrate.ts";
 import { walkForwardBacktest, type BacktestCall } from "./backtest.ts";
 import { devigPair, impliedAmerican, toDecimal } from "./price.ts";
 import { stableHash } from "../sim/rng.ts";
-import { confidentPlay, type Candidate } from "../poly/filter.ts";
+import { confidentPlay, recommendationBlockReason, type Candidate } from "../poly/filter.ts";
 import { blendPerMinuteRate, pairTwoSidedLine } from "./prop-rank.ts";
 
 function rankInput(overrides: Partial<RankInput> = {}): RankInput {
@@ -241,4 +241,32 @@ test("walk-forward replay excludes pushes from Brier and ROI", () => {
   assert.ok(row);
   assert.equal(row.samples, 0);
   assert.equal(row.recommendedRoi, null);
+});
+
+test("large model-market disagreements stay research-only until independently validated", () => {
+  const base: Candidate = {
+    id: "nba-total-test",
+    sport: "nba",
+    title: "Over 217.5",
+    ask: 0.50,
+    bid: 0.49,
+    model: 0.67,
+    hours: 8,
+    reportOpen: false,
+    newsOk: true,
+    prop: false,
+    questionableProp: false,
+    blowoutProp: false,
+    combo: false,
+    marquee: false,
+    haircut: 0,
+    edgeLine: "test",
+    verified: "test",
+    kill: "test",
+    market: "over",
+    side: null,
+  };
+  assert.equal(confidentPlay(base), null);
+  assert.match(recommendationBlockReason(base) ?? "", /12¢ safety limit/);
+  assert.ok(confidentPlay({ ...base, model: 0.56 }) !== null);
 });
