@@ -1,3 +1,4 @@
+import { walkForwardBacktest, type BacktestCall, type WalkForwardRow } from "@/lib/desk/backtest";
 import pg from "pg";
 import type { PaperBet } from "@/lib/desk/paper";
 import type { BookFile, JobName } from "@/lib/worker/store";
@@ -205,6 +206,7 @@ export type PredictionRecord = {
   line: number | null;
   title: string;
   modelProbability: number;
+  rawModelProbability?: number;
   marketPrice: number;
   marketBid?: number;
   recommended: boolean;
@@ -239,10 +241,10 @@ export async function pgSavePrediction(
   const result = await db.query(
     `INSERT INTO prediction_history (
       id, event_id, sport, game, market, side, line, title,
-      model_probability, market_price, recommended,
+      model_probability, raw_model_probability, market_price, recommended,
       event_start, away_team, home_team
     )
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
     ON CONFLICT DO NOTHING
     RETURNING id`,
     [
@@ -255,6 +257,7 @@ export async function pgSavePrediction(
       row.line,
       row.title,
       row.modelProbability,
+      row.rawModelProbability ?? row.modelProbability,
       row.marketPrice,
       row.recommended,
       row.eventStart,
@@ -335,7 +338,7 @@ export type SettledCalibrationRow = { sport: string; market: string; model: numb
 
 export async function pgReadSettledCalibration(): Promise<SettledCalibrationRow[]> {
   const result = await pool().query(
-    `SELECT sport, market, model_probability, (result = 'hit') AS hit
+    `SELECT sport, market, COALESCE(raw_model_probability, model_probability) AS model_probability, (result = 'hit') AS hit
      FROM prediction_history
      WHERE result IN ('hit', 'miss')
      ORDER BY settled_at ASC`,
