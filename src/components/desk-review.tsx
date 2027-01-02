@@ -232,9 +232,10 @@ function Card({ bet, rank }: { bet: RankedBet; rank: number }) {
           <Stat label="This ticket" value={`${Math.round(bet.confidence * 100)}%`} />
           <Stat label="Edge" value={`${bet.ev >= 0 ? "+" : ""}${Math.round(bet.ev * 100)}¢`} tone="good" />
           <Stat label="Per $100" value={`${bet.profitPer100 >= 0 ? "+" : ""}$${Math.round(bet.profitPer100)}`} tone={bet.profitPer100 >= 0 ? "good" : "bad"} />
-          <Stat label="Evidence weight" value={`${Math.round(bet.reliability * 100)}%`} />
+          <Stat label="Ranking weight" value={`${Math.round(bet.reliability * 100)}%`} />
         </div>
       )}
+      {bet.take === false ? null : <p className="mt-2 text-xs text-muted">Ranking weight is a heuristic used to order candidates, not a win probability or proven reliability score.</p>}
       <p className="mt-3 text-sm text-ink">{bet.support}</p>
       <p className="mt-1 text-sm text-ada">{bet.risk}</p>
     </li>
