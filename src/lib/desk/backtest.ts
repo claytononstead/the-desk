@@ -9,6 +9,7 @@ export type BacktestCall = {
   settledAt?: string | null;
   rawModelProbability: number;
   marketPrice: number;
+  marketMid?: number | null;
   result: "hit" | "miss" | "push" | null;
   recommended: boolean;
   closingMid?: number | null;
@@ -28,7 +29,7 @@ export type WalkForwardRow = {
 
 /**
  * Strict chronological replay. A prediction can only use outcomes from events
- * that started earlier. Pushes are excluded from probability scoring and ROI.
+ * that had settled before the next prediction was recorded. Pushes are excluded from probability scoring and ROI.
  * This is a replay of captured records, not a substitute for missing old odds.
  */
 export function walkForwardBacktest(calls: BacktestCall[]): WalkForwardRow[] {
@@ -72,14 +73,15 @@ export function walkForwardBacktest(calls: BacktestCall[]): WalkForwardRow[] {
       const actual = call.result === "hit" ? 1 : 0;
       group.raw.push((call.rawModelProbability - actual) ** 2);
       group.calibrated.push((adjusted - actual) ** 2);
-      group.market.push((call.marketPrice - actual) ** 2);
+      group.market.push(((call.marketMid ?? call.marketPrice) - actual) ** 2);
       if (call.recommended) {
         group.roi.push(call.result === "hit"
           ? (1 - call.marketPrice) / call.marketPrice
           : -1);
       }
+      const entryMid = call.marketMid ?? call.marketPrice;
       if (Number.isFinite(call.closingMid) && call.closingMid != null) {
-        group.clv.push((call.closingMid - call.marketPrice) * 100);
+        group.clv.push((call.closingMid - entryMid) * 100);
       }
       group.calibrationSamples.push(prior.filter((row) =>
         row.sport === call.sport &&
@@ -89,13 +91,14 @@ export function walkForwardBacktest(calls: BacktestCall[]): WalkForwardRow[] {
     }
 
     // Add this outcome only after scoring the current prediction.
-    if (call.result === "hit" || call.result === "miss") {
+    const settledAt = call.settledAt ? Date.parse(call.settledAt) : Number.NaN;
+    if ((call.result === "hit" || call.result === "miss") && Number.isFinite(settledAt)) {
       history.push({
         sport: call.sport,
         market: call.market,
         model: call.rawModelProbability,
         hit: call.result === "hit",
-        settledAt: Date.parse(call.settledAt || call.eventStart),
+        settledAt,
       });
     }
     groups.set(key, group);
