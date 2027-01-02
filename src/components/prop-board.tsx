@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { scanProps, type PropCall, type PropPick } from "@/lib/desk/prop-rank";
+import { PROP_SIMULATIONS, scanProps, type PropCall, type PropPick } from "@/lib/desk/prop-rank";
 import { NBA_TEAMS } from "@/lib/sim/data";
 import { simulateNba } from "@/lib/sim/nba";
 import type { PlayerInput, SideInput } from "@/lib/sim/types";
@@ -130,7 +130,7 @@ if (!stop) setLogs(recentLogs);
     const sim = simulateNba({
       home,
       away,
-      n: 500,
+      n: PROP_SIMULATIONS,
       seed: seedForGame(game.id),
       homeField: true,
       spread: game.spreadHome == null ? null : Number(game.spreadHome),
@@ -218,7 +218,7 @@ if (!stop) setLogs(recentLogs);
               <Cell label="Per $100" value={`+$${Math.round(pick.profitPer100)}`} good />
               <Cell label="Dead past" value={pick.deadPrice} />
             </div>
-            <p className="mt-3 text-xs text-muted">Distribution of 600 draws. Green is over the line. Red is under. The mark is the line.</p>
+            <p className="mt-3 text-xs text-muted">Distribution of {pick.draws.toLocaleString()} draws. Green is over the line. Red is under. The mark is the line.</p>
             <SpreadChart bins={pick.bins} binMax={pick.binMax} line={pick.line} />
             <p className="mt-1 text-sm text-ink">
               Mean {pick.projection.toFixed(1)} against {pick.line} is not the chance. {Math.round(pick.overShare * 100)}% of the draws finished over. {Math.round((1 - pick.overShare) * 100)}% finished under.
