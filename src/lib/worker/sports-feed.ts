@@ -57,17 +57,66 @@ const FEEDS = [
   },
 ];
 
-async function fetchJson(url: string): Promise<any> {
-  const response = await fetch(url, {
-    headers: { Accept: "application/json" },
-    signal: AbortSignal.timeout(20000),
-  });
+const RETRY_DELAYS_MS = [500, 1_500] as const;
 
-  if (!response.ok) {
-    throw new Error(`ESPN returned ${response.status} for ${url}`);
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchJson(url: string): Promise<any> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(20000),
+      });
+
+      if (!response.ok) {
+        throw new Error(`ESPN returned ${response.status} for ${url}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      lastError = error;
+      if (attempt < RETRY_DELAYS_MS.length) {
+        await wait(RETRY_DELAYS_MS[attempt]);
+      }
+    }
   }
 
-  return response.json();
+  throw lastError instanceof Error ? lastError : new Error("ESPN request failed");
+}
+
+async function fetchRoster(
+  url: string,
+  team: EspnTeam,
+  feed: (typeof FEEDS)[number],
+): Promise<unknown[]> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      const data = await fetchJson(url);
+      const roster = getAthletes(data);
+
+      if (roster.length < feed.minimumPlayers) {
+        throw new Error(
+          `${team.displayName ?? team.name ?? team.id} has only ${roster.length} roster entries`,
+        );
+      }
+
+      return roster;
+    } catch (error) {
+      lastError = error;
+      if (attempt < RETRY_DELAYS_MS.length) {
+        await wait(RETRY_DELAYS_MS[attempt]);
+      }
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("ESPN roster request failed");
 }
 
 function getTeams(data: any): EspnTeam[] {
@@ -133,17 +182,11 @@ async function refreshLeague(
       const index = nextTeam++;
       const team = teams[index];
 
-      const data = await fetchJson(
+      const roster = await fetchRoster(
         `${base}/teams/${team.id}/roster`,
+        team,
+        feed,
       );
-
-      const roster = getAthletes(data);
-
-      if (roster.length < feed.minimumPlayers) {
-        throw new Error(
-          `${team.displayName ?? team.name ?? team.id} has only ${roster.length} roster entries`,
-        );
-      }
 
       rosters[index] = {
         id: team.id,
@@ -155,7 +198,7 @@ async function refreshLeague(
   }
 
   await Promise.all(
-    Array.from({ length: 6 }, () => worker()),
+    Array.from({ length: 3 }, () => worker()),
   );
 
   return {
