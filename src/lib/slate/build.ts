@@ -51,6 +51,7 @@ export type SlateGame = {
   sport: SlateSport;
   id: string;
   status: string;
+  eventStart: string;
   state: "pre" | "in" | "post";
   away: string;
   home: string;
@@ -567,6 +568,7 @@ async function loadSport(sport: SlateSport): Promise<{ games: SlateGame[]; warni
       sport,
       id,
       status,
+      eventStart: String(event.date ?? ""),
       state,
       away: String(awayTeam?.displayName ?? awayTeam?.abbreviation ?? "Away"),
       home: String(homeTeam?.displayName ?? homeTeam?.abbreviation ?? "Home"),
