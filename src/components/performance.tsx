@@ -41,7 +41,8 @@ export function Performance() {
   const [parlayRows, setParlayRows] = useState<GradedParlay[]>([]);
   const [parlayOpen, setParlayOpen] = useState(0);
   const [checking, setChecking] = useState(false);
-  const [historical, setHistorical] = useState<HistoricalPerformance[]>([]);\n  const [backtest, setBacktest] = useState<WalkForwardPerformance[]>([]);
+  const [historical, setHistorical] = useState<HistoricalPerformance[]>([]);
+  const [backtest, setBacktest] = useState<WalkForwardPerformance[]>([]);
 
   useEffect(() => {
     let stop = false;
