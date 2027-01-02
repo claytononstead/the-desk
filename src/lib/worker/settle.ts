@@ -8,7 +8,6 @@ import {
   settlePrediction,
 } from "@/lib/worker/store";
 
-import { gradeNfl } from "@/lib/desk/nfl-track";
 
 async function finalScore(gameId: string, sport: string): Promise<{ away: number; home: number } | null> {
   const leagues: Record<string, string> = {
