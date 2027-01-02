@@ -232,7 +232,7 @@ function Card({ bet, rank }: { bet: RankedBet; rank: number }) {
           <Stat label="This ticket" value={`${Math.round(bet.confidence * 100)}%`} />
           <Stat label="Edge" value={`${bet.ev >= 0 ? "+" : ""}${Math.round(bet.ev * 100)}¢`} tone="good" />
           <Stat label="Per $100" value={`${bet.profitPer100 >= 0 ? "+" : ""}$${Math.round(bet.profitPer100)}`} tone={bet.profitPer100 >= 0 ? "good" : "bad"} />
-          <Stat label="Reliability" value={`${Math.round(bet.reliability * 100)}%`} />
+          <Stat label="Evidence weight" value={`${Math.round(bet.reliability * 100)}%`} />
         </div>
       )}
       <p className="mt-3 text-sm text-ink">{bet.support}</p>

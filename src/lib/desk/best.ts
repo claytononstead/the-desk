@@ -65,12 +65,12 @@ function gameOf(title: string): string {
 export function bestBySport(rows: RankInput[]): SportBest[] {
   const ranked = rows
     .filter((row) => {
-      if (row.price === "no price" || row.confidence <= 0.5 || row.confidence >= 0.92) return false;
+      if (row.take === false || row.price === "no price" || row.confidence <= 0.5 || row.confidence >= 0.92) return false;
       const floor = row.sport === "tennis" ? 0.04 : 0.05;
       return row.ev >= floor && row.ev <= 0.18;
     })
-    .map((row) => ({ ...row, score: row.profitPer100 }))
-    .sort((a, b) => b.profitPer100 - a.profitPer100);
+    .map((row) => ({ ...row, score: row.profitPer100 * row.reliability }))
+    .sort((a, b) => b.score - a.score || b.profitPer100 - a.profitPer100);
   const seen = new Set<string>();
   return SPORTS.map((sport) => {
     const bet = ranked.find((row) => {
@@ -93,7 +93,7 @@ function rankRows(rows: RankInput[], sport: string | null): RankedBet[] {
   score: row.profitPer100 * row.reliability,
   take: row.take !== false,
 }))
-    .sort((a, b) => Number(b.take) - Number(a.take) || b.profitPer100 - a.profitPer100)
+    .sort((a, b) => Number(b.take) - Number(a.take) || b.score - a.score || b.profitPer100 - a.profitPer100)
     .filter((row) => {
       const game = `${row.sport}:${gameOf(row.title)}`;
       if (seen.has(game)) return false;

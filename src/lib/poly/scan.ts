@@ -328,10 +328,28 @@ export async function buildEdgeBoard(fresh = false): Promise<EdgeBoard> {
     }
   }
   const stamp = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(Date.now());
-  for (const event of nbaEvents) await scorePro(event, "nba", nbaHurt, stamp, plays, watched, waiting, checked, notes);
-  for (const event of nflEvents) await scorePro(event, "nfl", nflHurt, stamp, plays, watched, waiting, checked, notes);
+  for (const event of nbaEvents) {
+    try {
+      await scorePro(event, "nba", nbaHurt, stamp, plays, watched, waiting, checked, notes);
+    } catch (err) {
+      notes.push(event.title + ": NBA scoring failed: " + (err instanceof Error ? err.message : String(err)));
+    }
+  }
+  for (const event of nflEvents) {
+    try {
+      await scorePro(event, "nfl", nflHurt, stamp, plays, watched, waiting, checked, notes);
+    } catch (err) {
+      notes.push(event.title + ": NFL scoring failed: " + (err instanceof Error ? err.message : String(err)));
+    }
+  }
   if (cbbNews) {
-    for (const event of cbbEvents) await scoreCollege(event, college, stamp, plays, watched, waiting, checked);
+    for (const event of cbbEvents) {
+      try {
+        await scoreCollege(event, college, stamp, plays, watched, waiting, checked);
+      } catch (err) {
+        notes.push(event.title + ": college scoring failed: " + (err instanceof Error ? err.message : String(err)));
+      }
+    }
   }
   plays.sort((a, b) => b.fairCents - b.askCents - (a.fairCents - a.askCents));
   const board: EdgeBoard = {
@@ -391,26 +409,66 @@ if (openPlayers.length) {
   const spreadQuote = closest(event.quotes, "spreads");
   const totalQuote = closest(event.quotes, "totals");
   const homeSpread = homeLine(spreadQuote, event);
+  const needsSimulation =
+    (spreadQuote != null && homeSpread != null) || totalQuote?.line != null;
+  if (!needsSimulation) return;
+
   const sim =
-  sport === "nba"
-    ? simulateNba({
-        home,
-        away,
-        n: 10000,
-        seed: seedOf(event.slug),
-        homeField: true,
-        spread: homeSpread,
-        totalLine: totalQuote?.line ?? null,
-      })
-    : simulateNfl({
-        home,
-        away,
-        n: 10000,
-        seed: seedOf(event.slug),
-        homeField: true,
-        spread: homeSpread,
-        totalLine: totalQuote?.line ?? null,
-      });
+    sport === "nba"
+      ? simulateNba({
+          home,
+          away,
+          n: 10000,
+          seed: seedOf(event.slug),
+          homeField: true,
+          spread: homeSpread,
+          totalLine: totalQuote?.line ?? null,
+        })
+      : simulateNfl({
+          home,
+          away,
+          n: 10000,
+          seed: seedOf(event.slug),
+          homeField: true,
+          spread: homeSpread,
+          totalLine: totalQuote?.line ?? null,
+        });
+
+  const base: Partial<Candidate> = {
+    sport,
+    hours,
+    reportOpen,
+    newsOk,
+    prop: false,
+    questionableProp: false,
+    blowoutProp: false,
+    combo: false,
+    verified:
+      "Injuries checked " + stamp + " ET. " +
+      (newsOk ? "Injury feed available." : "Injury feed unavailable."),
+    support: event.title,
+  };
+
+  const spreadDecisions = sim.n - sim.spreadPush;
+  const winDecisions = sim.n - sim.ties;
+  const coverOf = (name: string): number => {
+    const side = sideOf(name, event);
+    if (!side || spreadDecisions <= 0) return Number.NaN;
+    return side === "home"
+      ? sim.homeCover / spreadDecisions
+      : sim.awayCover / spreadDecisions;
+  };
+  const winOf = (name: string): number => {
+    const side = sideOf(name, event);
+    if (!side || winDecisions <= 0) return Number.NaN;
+    return side === "home"
+      ? sim.homeWins / winDecisions
+      : sim.awayWins / winDecisions;
+  };
+  const scoreLine =
+    "Simulation projected " + home.label + " " + sim.meanHome.toFixed(1) +
+    " – " + away.label + " " + sim.meanAway.toFixed(1) + ".";
+
   if (spreadQuote && homeSpread != null) {
    await offerPair(
       plays,
@@ -428,11 +486,10 @@ if (openPlayers.length) {
     );
   }
   if (totalQuote?.line != null) {
-const projected = sim.meanAway + sim.meanHome;
-const shown = projected;
-const totalDecisions = sim.over + sim.under;
-const over = totalDecisions > 0 ? sim.over / totalDecisions : 0.5;
-    const totalLine = `Simulation projected total ${shown.toFixed(1)} against market line ${totalQuote.line}.`;
+    const projected = sim.meanAway + sim.meanHome;
+    const totalDecisions = sim.n - sim.totalPush;
+    const over = totalDecisions > 0 ? sim.over / totalDecisions : Number.NaN;
+    const totalLine = `Simulation projected total ${projected.toFixed(1)} against market line ${totalQuote.line}.`;
    await offerPair(
       plays,
       watched,

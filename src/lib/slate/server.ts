@@ -22,8 +22,16 @@ export const loadLogs = createServerFn({ method: "POST" })
     await saveFeedSnapshot("player-logs", logs);
     return logs;
   });
-export const loadSlate = createServerFn({ method: "POST" }).handler(async () => {
-  const slate = await buildSlate();
+export const loadSlate = createServerFn({ method: "POST" })
+  .validator((data: unknown) => {
+    const sport = (data as { sport?: unknown } | null)?.sport;
+    if (sport !== "nba" && sport !== "nfl" && sport !== "nhl") {
+      throw new Error("Missing sport");
+    }
+    return { sport: sport as SlateSport };
+  })
+  .handler(async ({ data }) => {
+    const slate = await buildSlate(data.sport);
   await saveFeedSnapshot("slate", slate);
   return slate;
 });
@@ -113,7 +121,27 @@ export const loadCard = createServerFn({ method: "POST" })
     return { form, pack };
   });
 
+type NbaPlayerStatsSnapshot = {
+  sport: "nba";
+  source: string;
+  season: string;
+  refreshedAt: string;
+  totalPlayers: number;
+  players: {
+    id: string;
+    name: string;
+    team: string;
+    position: string;
+    games: number;
+    ppg: number;
+    rpg: number;
+    apg: number;
+    spg: number;
+    bpg: number;
+  }[];
+};
+
 export const loadNbaPlayerStats = createServerFn({ method: "POST" })
   .handler(async () => {
-    return loadFeedSnapshot("nba-player-stats");
+    return await loadFeedSnapshot<NbaPlayerStatsSnapshot>("nba-player-stats");
   });

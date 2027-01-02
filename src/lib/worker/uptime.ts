@@ -83,7 +83,7 @@ function iso(value: Date | string): string {
     : new Date(value).toISOString();
 }
 
-function windowStats(
+export function windowStats(
   runs: JobRun[],
   windowMs: number,
   intervalMs: number,
@@ -95,7 +95,17 @@ function windowStats(
   );
   const successes = rows.filter((row) => row.ok).length;
   const failures = rows.length - successes;
-  const expected = Math.max(1, Math.floor(windowMs / intervalMs));
+
+  // A new worker cannot have been expected to run before its first recorded
+  // run. Anchor the expected count to the first observed run in this window
+  // instead of assuming the job was active for the entire 24h/7d period.
+  const firstRunAt = rows.reduce(
+    (earliest, row) => Math.min(earliest, new Date(row.finishedAt).getTime()),
+    Number.POSITIVE_INFINITY,
+  );
+  const expected = Number.isFinite(firstRunAt)
+    ? Math.floor(Math.max(0, now - Math.max(start, firstRunAt)) / intervalMs) + 1
+    : 0;
   const gaps: WorkerWindow["gaps"] = [];
   const ordered = [...rows].sort(
     (a, b) =>

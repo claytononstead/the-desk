@@ -15,6 +15,7 @@ import { Route as ApiJobsHealthRouteImport } from './routes/api/jobs/health'
 import { Route as ApiJobsScanRouteImport } from './routes/api/jobs/scan'
 import { Route as ApiJobsSettleRouteImport } from './routes/api/jobs/settle'
 import { Route as ApiJobsUptimeRouteImport } from './routes/api/jobs/uptime'
+import { Route as ApiJobsRefreshRouteImport } from './routes/api/jobs/refresh'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,11 @@ const ApiJobsUptimeRoute = ApiJobsUptimeRouteImport.update({
   path: '/api/jobs/uptime',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiJobsRefreshRoute = ApiJobsRefreshRouteImport.update({
+  id: '/api/jobs/refresh',
+  path: '/api/jobs/refresh',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/api/jobs/scan': typeof ApiJobsScanRoute
   '/api/jobs/settle': typeof ApiJobsSettleRoute
   '/api/jobs/uptime': typeof ApiJobsUptimeRoute
+  '/api/jobs/refresh': typeof ApiJobsRefreshRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/api/jobs/scan': typeof ApiJobsScanRoute
   '/api/jobs/settle': typeof ApiJobsSettleRoute
   '/api/jobs/uptime': typeof ApiJobsUptimeRoute
+  '/api/jobs/refresh': typeof ApiJobsRefreshRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,6 +79,7 @@ export interface FileRoutesById {
   '/api/jobs/scan': typeof ApiJobsScanRoute
   '/api/jobs/settle': typeof ApiJobsSettleRoute
   '/api/jobs/uptime': typeof ApiJobsUptimeRoute
+  '/api/jobs/refresh': typeof ApiJobsRefreshRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -81,6 +90,7 @@ export interface FileRouteTypes {
     | '/api/jobs/scan'
     | '/api/jobs/settle'
     | '/api/jobs/uptime'
+    | '/api/jobs/refresh'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -106,6 +116,7 @@ export interface RootRouteChildren {
   ApiJobsScanRoute: typeof ApiJobsScanRoute
   ApiJobsSettleRoute: typeof ApiJobsSettleRoute
   ApiJobsUptimeRoute: typeof ApiJobsUptimeRoute
+  ApiJobsRefreshRoute: typeof ApiJobsRefreshRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -152,6 +163,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiJobsUptimeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/jobs/refresh': {
+      id: '/api/jobs/refresh'
+      path: '/api/jobs/refresh'
+      fullPath: '/api/jobs/refresh'
+      preLoaderRoute: typeof ApiJobsRefreshRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -162,6 +180,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiJobsScanRoute: ApiJobsScanRoute,
   ApiJobsSettleRoute: ApiJobsSettleRoute,
   ApiJobsUptimeRoute: ApiJobsUptimeRoute,
+  ApiJobsRefreshRoute: ApiJobsRefreshRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
