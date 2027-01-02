@@ -206,7 +206,7 @@ export type PredictionRecord = {
   title: string;
   modelProbability: number;
   marketPrice: number;
-  marketBid: number;
+  marketBid?: number;
   recommended: boolean;
   eventStart: string;
   awayTeam: string;
@@ -225,7 +225,7 @@ export async function pgSavePrediction(
   if (!Number.isFinite(row.marketPrice) || row.marketPrice <= 0 || row.marketPrice >= 1) {
     throw new Error("Prediction market ask must be strictly between 0 and 1.");
   }
-  if (!Number.isFinite(row.marketBid) || row.marketBid < 0 || row.marketBid >= row.marketPrice) {
+  if (row.marketBid != null && (!Number.isFinite(row.marketBid) || row.marketBid < 0 || row.marketBid >= row.marketPrice)) {
     throw new Error("Prediction market bid must be nonnegative and below its ask.");
   }
   if (!Number.isFinite(Date.parse(row.eventStart))) {
@@ -265,7 +265,7 @@ export async function pgSavePrediction(
 
   // Capture a pregame quote snapshot on each scan. A minute-level unique
   // index prevents repeated page refreshes from flooding the table.
-  if (Date.parse(row.eventStart) > Date.now()) {
+  if (row.marketBid != null && Date.parse(row.eventStart) > Date.now()) {
     await db.query(
       `INSERT INTO prediction_price_snapshots (prediction_id, bid, ask)
        SELECT id, $2, $3 FROM prediction_history
