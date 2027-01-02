@@ -363,7 +363,7 @@ export async function pgReadPredictionPerformance(): Promise<PredictionPerforman
          FILTER (WHERE ph.result IN ('hit', 'miss')) AS brier_score,
        AVG((closing.mid - ph.market_price) * 100)
          FILTER (WHERE ph.result IN ('hit', 'miss') AND closing.mid IS NOT NULL) AS average_clv_cents,
-       COUNT(closing.mid)::int AS clv_samples
+       COUNT(closing.mid) FILTER (WHERE ph.result IN ('hit', 'miss'))::int AS clv_samples
      FROM prediction_history ph
      LEFT JOIN LATERAL (
        SELECT (s.bid + s.ask) / 2.0 AS mid
