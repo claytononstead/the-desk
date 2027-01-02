@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { gradeNfl, nflReport, probabilityRange, rangeSettled, type NflMarket, type NflTrack } from "@/lib/desk/nfl-track";
 import { calibrate, type SettledCall } from "@/lib/desk/calibrate";
-import { bookBankroll, bookOpen, paperStake, settlePaper, type PaperBet, type PaperStrategy } from "@/lib/desk/paper";
+import { bookBankroll, bookOpen, paperStake, settlePaper, PAPER_COMBINED_MAX_OPEN, type PaperBet, type PaperStrategy } from "@/lib/desk/paper";
 import { calibration, type GradedBet } from "@/lib/desk/grade";
 import { explainMiss, type LockedCall } from "@/lib/desk/miss";
 import { loadCard, loadSlate, loadNbaPlayerStats } from "@/lib/slate/server";
@@ -615,7 +615,7 @@ function BoardList({
       <p className="text-[11px] uppercase tracking-widest text-ink">{title}</p>
       <p className="text-[11px] text-muted">{hint}</p>
       <p className="text-[11px] text-muted">
-        Paper ${Math.round(bank)} · open ${Math.round(open)} of ${Math.round(bank * 0.1)} · quarter Kelly · $20 max
+        Paper ${Math.round(bank)} · open ${Math.round(open)} of ${Math.round(bank * 0.1)} · portfolio cap ${Math.round(PAPER_COMBINED_MAX_OPEN)} across all three books
       </p>
       {rows.length === 0 ? (
         <p className="mt-1 text-sm text-muted">{empty}</p>
@@ -697,12 +697,14 @@ function placePaper(
     for (const row of rows) {
       const id = `${strategy}:${row.game.id}:${row.flag.key}`;
       if (byId.has(id) || row.flag.american == null || row.flag.ev < 0.04) continue;
+      if ([...byId.values()].some((ticket) => ticket.gameId === row.game.id && ticket.key === row.flag.key)) continue;
       const market = marketOf(row.flag.key);
       if (!market) continue;
       const settledN = row.game.sport === "nfl" ? rangeSettled(nflBook, market, row.flag.model) : 100;
       if (settledN < 100) continue;
       const book = [...byId.values()];
-      const stake = paperStake(bookBankroll(book, strategy), bookOpen(book, strategy), row.flag.model, row.flag.american);
+      const combinedOpen = book.filter((ticket) => ticket.result == null).reduce((sum, ticket) => sum + ticket.stake, 0);
+      const stake = paperStake(bookBankroll(book, strategy), bookOpen(book, strategy), row.flag.model, row.flag.american, combinedOpen);
       if (stake < 1) continue;
       const side = row.flag.key.endsWith("home") ? "home" : row.flag.key.endsWith("away") ? "away" : row.flag.key.endsWith("over") ? "over" : "under";
       const spread = Number(row.game.spreadHome);
