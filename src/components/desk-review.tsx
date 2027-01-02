@@ -76,82 +76,87 @@ export function DeskReview({ sport }: { sport: DeskSport }) {
   useEffect(() => {
     let stop = false;
     void (async () => {
-      try {
-        const board = await loadEdgeBoard({ data: { fresh: false } });
-        setBoardNote(board.note || "No board diagnostic message was returned.");
-        const nhlPack = await loadNhlEdges().catch(() => ({ rows: [] as RankInput[], note: "NHL did not load." }));
-        const nhl = nhlPack.rows;
-        let tennisNote = "";
-        let tennisRows: TennisRow[] = [];
-        const tennis = await loadTennis()
-          .then((slate) => {
-            tennisRows = slate.rows;
-            return tennisInputs(slate.rows);
-          })
-          .catch(() => {
-            tennisNote = "Tennis did not load.";
-            return [] as RankInput[];
-          });
-        if (stop) return;
-        const fromBook: RankInput[] = (board.plays ?? []).map((play) => {
-          const logged = /Season \d/.test(play.edge);
-          const verified = play.verified && !/did not|failed|not verified/i.test(play.verified);
-          return {
-            id: play.id,
-            sport: play.sport,
-            title: play.title,
-            ev: (play.fairCents - play.askCents) / 100,
-            confidence: play.fairCents / 100,
-quality: Math.min(0.95, 0.62 + (logged ? 0.23 : 0) + (verified ? 0.1 : 0) - (play.sport === "cbb" ? 0.08 : 0)),
-reliability: logged && verified ? 0.85 : logged || verified ? 0.65 : 0.4,
-            note: play.edge,
-            price: `${play.askCents}¢`,
-            profitPer100: play.askCents > 0 ? (play.fairCents / play.askCents - 1) * 100 : 0,
-            support: play.support,
-            risk: play.kill,
-            win: play.winCents == null ? null : play.winCents / 100,
-            cover: play.coverCents == null ? null : play.coverCents / 100,
-            raw: play.rawCents / 100,
-            sims: play.sims,
-            method: play.method,
-            take: true,
-          };
-        });
-        const ledger = fromBook.length
-          ? (board.plays ?? []).map((play) => ({
-              id: play.id,
-              game: play.game,
-              kind: play.market,
-              line: play.line,
-              side: play.side,
-              contract: play.fairCents / 100,
-              title: play.title,
-            }))
-          : [];
-        if (ledger.length) {
-          const prior = JSON.parse(localStorage.getItem("desk-ledger-v1") || "[]") as typeof ledger;
-          const byId = new Map(prior.map((row) => [row.id, row]));
-          for (const row of ledger) if (row.game) byId.set(row.id, row);
-          localStorage.setItem("desk-ledger-v1", JSON.stringify([...byId.values()].slice(-200)));
-        }
-        const ranked = [...fromBook.map((row) => ({ ...row, take: true })), ...nhl.map((row) => ({ ...row, take: true })), ...tennis];
-        const why: Record<string, string> = {
-          nba: "No NBA price cleared the checks.",
-          nfl: "No NFL price cleared the checks.",
-          nhl: nhlPack.note || "No NHL price cleared the checks. Both goalies and the injury list have to be posted.",
-          cbb: "No college price cleared the checks.",
-          tennis: tennisNote || tennisLines(tennisRows),
+      const [boardResult, nhlResult, tennisResult] = await Promise.all([
+        loadEdgeBoard({ data: { fresh: false } })
+          .then((board) => ({ board, error: "" }))
+          .catch((err) => ({ board: null, error: err instanceof Error ? err.message : "NBA/NFL board did not load." })),
+        loadNhlEdges()
+          .then((pack) => ({ pack, error: "" }))
+          .catch((err) => ({ pack: { rows: [] as RankInput[], note: "" }, error: err instanceof Error ? err.message : "NHL did not load." })),
+        loadTennis()
+          .then((slate) => ({ slate, error: "" }))
+          .catch((err) => ({ slate: null, error: err instanceof Error ? err.message : "Tennis did not load." })),
+      ]);
+      if (stop) return;
+
+      const board = boardResult.board;
+      const nhlPack = nhlResult.pack;
+      const tennisRows = tennisResult.slate?.rows ?? [];
+      const tennis = tennisInputs(tennisRows);
+      const fromBook: RankInput[] = (board?.plays ?? []).map((play) => {
+        const logged = /Season \d/.test(play.edge);
+        const verified = play.verified && !/did not|failed|not verified/i.test(play.verified);
+        return {
+          id: play.id,
+          sport: play.sport,
+          title: play.title,
+          ev: (play.fairCents - play.askCents) / 100,
+          confidence: play.fairCents / 100,
+          quality: Math.min(0.95, 0.62 + (logged ? 0.23 : 0) + (verified ? 0.1 : 0) - (play.sport === "cbb" ? 0.08 : 0)),
+          reliability: logged && verified ? 0.85 : logged || verified ? 0.65 : 0.4,
+          note: play.edge,
+          price: `${play.askCents}¢`,
+          profitPer100: play.askCents > 0 ? (play.fairCents / play.askCents - 1) * 100 : 0,
+          support: play.support,
+          risk: play.kill,
+          win: play.winCents == null ? null : play.winCents / 100,
+          cover: play.coverCents == null ? null : play.coverCents / 100,
+          raw: play.rawCents / 100,
+          sims: play.sims,
+          method: play.method,
+          take: true,
         };
-        setRows(ranked);
-        setReasons(why);
-        setReady(true);
-        const next = nextAlerts(readAlerts(), board.watched ?? []);
-        localStorage.setItem(ALERTS, JSON.stringify(next));
-        if (!stop) setAlerts(next.filter((row) => row.state !== "live"));
-      } catch (err) {
-        if (!stop) setNote(err instanceof Error ? err.message : "The rank did not load.");
+      });
+      const ledger = (board?.plays ?? []).map((play) => ({
+        id: play.id,
+        game: play.game,
+        kind: play.market,
+        line: play.line,
+        side: play.side,
+        contract: play.fairCents / 100,
+        title: play.title,
+      }));
+      if (ledger.length) {
+        const prior = JSON.parse(localStorage.getItem("desk-ledger-v1") || "[]") as typeof ledger;
+        const byId = new Map(prior.map((row) => [row.id, row]));
+        for (const row of ledger) if (row.game) byId.set(row.id, row);
+        localStorage.setItem("desk-ledger-v1", JSON.stringify([...byId.values()].slice(-200)));
       }
-    })();
+
+      const ranked = [
+        ...fromBook,
+        ...nhlPack.rows.map((row) => ({ ...row, take: row.take !== false })),
+        ...tennis,
+      ];
+      const why: Record<string, string> = {
+        nba: boardResult.error ? `NBA prices unavailable: ${boardResult.error}` : "No NBA price cleared the checks.",
+        nfl: boardResult.error ? `NFL prices unavailable: ${boardResult.error}` : "No NFL price cleared the checks.",
+        nhl: nhlResult.error || nhlPack.note || "No NHL price cleared the checks. Both goalies and the injury list have to be posted.",
+        cbb: boardResult.error ? `College prices unavailable: ${boardResult.error}` : "No college price cleared the checks.",
+        tennis: tennisResult.error || (tennisRows.length ? tennisLines(tennisRows) : "No posted tennis ask today."),
+      };
+      setRows(ranked);
+      setReasons(why);
+      setBoardNote(board?.note || boardResult.error || "NBA/NFL price board loaded.");
+      const sourceErrors = [boardResult.error, nhlResult.error, tennisResult.error].filter(Boolean);
+      setNote(sourceErrors.length ? `Some sports could not load: ${sourceErrors.join(" · ")}` : "");
+      setReady(true);
+      const next = nextAlerts(readAlerts(), board?.watched ?? []);
+      localStorage.setItem(ALERTS, JSON.stringify(next));
+      setAlerts(next.filter((row) => row.state !== "live"));
+    })().catch((err) => {
+      if (!stop) setNote(err instanceof Error ? err.message : "The rank did not load.");
+    });
     return () => {
       stop = true;
     };
@@ -162,7 +167,7 @@ reliability: logged && verified ? 0.85 : logged || verified ? 0.65 : 0.4,
   const flags = alerts.filter((row) => row.state === "pulled" || row.state === "back");
 
   return (
-    <section className="mt-4 flex flex-col gap-4">
+    <section className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
       <div className="rounded-lg border border-line bg-surface p-4">
         <h2 className="font-mono text-xs uppercase tracking-widest text-ink">Best of the day</h2>
         <p className="mt-1 text-sm text-muted">The three best bets across every sport. This list does not change when you switch sports.</p>
@@ -221,7 +226,7 @@ reliability: logged && verified ? 0.85 : logged || verified ? 0.65 : 0.4,
 
 function Card({ bet, rank }: { bet: RankedBet; rank: number }) {
   return (
-    <li className="rounded-lg border border-line bg-bg p-3">
+    <li className="rounded-xl border border-line bg-bg/80 p-4 shadow-sm">
       <p className="font-mono text-xs uppercase tracking-widest text-muted">
         {bet.take === false ? "Pass" : `${rank}. Bet`} · {bet.sport}
       </p>
@@ -232,9 +237,10 @@ function Card({ bet, rank }: { bet: RankedBet; rank: number }) {
           <Stat label="This ticket" value={`${Math.round(bet.confidence * 100)}%`} />
           <Stat label="Edge" value={`${bet.ev >= 0 ? "+" : ""}${Math.round(bet.ev * 100)}¢`} tone="good" />
           <Stat label="Per $100" value={`${bet.profitPer100 >= 0 ? "+" : ""}$${Math.round(bet.profitPer100)}`} tone={bet.profitPer100 >= 0 ? "good" : "bad"} />
-          <Stat label="Reliability" value={`${Math.round(bet.reliability * 100)}%`} />
+          <Stat label="Ranking weight" value={`${Math.round(bet.reliability * 100)}%`} />
         </div>
       )}
+      {bet.take === false ? null : <p className="mt-2 text-xs text-muted">Ranking weight is a heuristic used to order candidates, not a win probability or proven reliability score.</p>}
       <p className="mt-3 text-sm text-ink">{bet.support}</p>
       <p className="mt-1 text-sm text-ada">{bet.risk}</p>
     </li>
