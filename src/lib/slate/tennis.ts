@@ -23,7 +23,6 @@ export type TennisRow = {
   edge: number | null;
   bet: boolean;
   state: "pre" | "in" | "post";
-  eventStart: string;
   detail: string;
   settlement: "pending" | "walkover" | "retirement" | "final";
   winner: string;
@@ -122,7 +121,6 @@ function readEvents(payload: Json, fallbackTour: string): { events: TennisEvent[
             a: names[0] ?? "",
             b: names[1] ?? "",
             state: state === "in" || state === "post" ? state : "pre",
-            eventStart: String(event.date ?? ""),
             detail,
             winner: winnerIndex === 0 ? (names[0] ?? "") : winnerIndex === 1 ? (names[1] ?? "") : "",
             event: String(event.shortName ?? event.name ?? ""),
@@ -199,7 +197,6 @@ function project(tour: TennisTour, player: Ranked, opponent: Ranked, pair: Pair,
     edge: chosen.edge,
     bet: open && blocks.length === 0 && chosen.edge != null && chosen.edge >= 0.04 && chosen.edge <= 0.15,
     state: pair.state,
-    eventStart: pair.eventStart,
     detail: pair.detail,
     settlement,
     winner: pair.winner,
